@@ -33,6 +33,43 @@ interface Release {
 
 const releases: Release[] = [
   {
+    version: "3.5.1",
+    date: "November 29, 2026",
+    title: "Website Refresh",
+    description: "A clearer, more accurate website: Claude Code and model choice on the landing page, a mobile menu, honest demos, rewritten Privacy, Terms and Security pages, and better dark mode and accessibility.",
+    type: "patch",
+    icon: Sparkles,
+    changes: [
+      {
+        category: "added",
+        items: [
+          "Landing page: Claude Code (MCP) section, FAQ, closing call to action and 12 readable feature cards",
+          "Demo: new Claude Code screen showing a review before push",
+          "Mobile menu, plus Docs and Changelog links in the header",
+          "Docs open the section in the link (for example /docs#mcp)",
+        ],
+      },
+      {
+        category: "improved",
+        items: [
+          "Hero shows GitHub pull requests and Claude Code feeding the same review engine",
+          "Review preview shows a real inline comment and no longer covers the code on phones",
+          "Privacy, Terms, Security, About and Integrations pages rewritten in plain language and kept accurate",
+          "Brighter brand text color in dark mode for readable headings and links",
+          "Animations pause when the system asks to reduce motion",
+        ],
+      },
+      {
+        category: "fixed",
+        items: [
+          "Demos no longer show \"Ready to merge\" next to security issues",
+          "Security numbers corrected to 30 checks across 16 CWE types; removed claims Revio does not support",
+          "Footer links that went nowhere, and plan details that did not match the product",
+        ],
+      },
+    ],
+  },
+  {
     version: "3.5.0",
     date: "November 19, 2026",
     title: "Choose Your Review Model & Shorter GitHub Reviews",
@@ -324,7 +361,7 @@ const releases: Release[] = [
         category: "security",
         items: [
           "Standards Compliance Checking - Validates code against team coding standards",
-          "Enhanced Security Patterns - 40+ vulnerability patterns with CWE/OWASP references",
+          "Enhanced Security Patterns - 30 vulnerability checks with CWE/OWASP references",
         ],
       },
     ],
@@ -709,7 +746,7 @@ function ReleaseCard({ release, isLatest }: { release: Release; isLatest: boolea
       {/* Version badge */}
       <div className={`inline-block px-2 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-mono font-bold rounded-full mb-3 sm:mb-4 ${
         isLatest
-          ? "bg-[var(--primary)]/10 text-[var(--primary)]"
+          ? "bg-[var(--primary)]/10 text-[var(--primary-text)]"
           : "bg-[var(--code-bg)] text-[var(--foreground)]/70"
       }`}>
         v{release.version}
@@ -723,7 +760,7 @@ function ReleaseCard({ release, isLatest }: { release: Release; isLatest: boolea
         onClick={() => setExpanded(!expanded)}
         className="w-full text-left group"
       >
-        <h3 className="text-base sm:text-xl font-bold mb-1.5 sm:mb-2 flex items-center gap-2 sm:gap-3 group-hover:text-[var(--primary)] transition-colors">
+        <h3 className="text-base sm:text-xl font-bold mb-1.5 sm:mb-2 flex items-center gap-2 sm:gap-3 group-hover:text-[var(--primary-text)] transition-colors">
           <Icon className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
           <span className="flex-1">{release.title}</span>
           <ChevronDown className={`w-4 h-4 flex-shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -765,7 +802,7 @@ export default function ChangelogPage() {
     <div className="w-full max-w-[1920px] mx-auto border-x border-[var(--code-border)] flex-1 bg-[var(--background)] flex flex-col">
       {/* Header */}
       <div className="border-b border-[var(--code-border)] p-4 sm:p-6 lg:p-8">
-        <span className="font-mono text-[10px] sm:text-xs font-medium text-[var(--primary)] mb-2 block">[ SYSTEM_UPDATES ]</span>
+        <span className="font-mono text-[10px] sm:text-xs font-medium text-[var(--primary-text)] mb-2 block">[ SYSTEM_UPDATES ]</span>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-3 sm:mb-4">CHANGELOG</h1>
         <p className="text-sm sm:text-base text-[var(--foreground)]/60 max-w-2xl">
           All notable changes to Revio. We follow semantic versioning and release updates regularly.

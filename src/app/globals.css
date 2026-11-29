@@ -97,6 +97,8 @@ html {
   --primary: #4F46E5;
   --primary-hover: #4338CA;
   --primary-light: #6366F1;
+  /* Primary used as text: readable on both backgrounds (lighter in dark mode) */
+  --primary-text: #4F46E5;
   --primary-subtle: #EEF2FF;
 
   --accent: #14B8A6;
@@ -146,7 +148,8 @@ html {
 
 .dark {
   /* Dark mode brand adjustments */
-  --primary-subtle: rgba(56, 139, 253, 0.15);
+  --primary-subtle: rgba(99, 102, 241, 0.16);
+  --primary-text: #A5B4FC;
   --accent-subtle: rgba(20, 184, 166, 0.15);
   --success-subtle: rgba(46, 160, 67, 0.15);
   --warning-subtle: rgba(187, 128, 9, 0.15);
@@ -1279,4 +1282,16 @@ body {
 /* Hide footer on specific pages (like Docs) */
 body:has(.no-footer) footer {
   display: none !important;
+}
+
+/* Respect the OS "reduce motion" setting: stop looping and entrance animations */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

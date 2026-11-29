@@ -1,4 +1,12 @@
-import { Github, Brain, MessageSquare, Target, Zap } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Github, SquareTerminal, Plug } from "lucide-react";
+import { PageShell } from "@/components/layout/page-shell";
+
+export const metadata: Metadata = {
+    title: "Integrations | Revio",
+    description: "Where Revio works today: GitHub, Claude Code and other MCP clients.",
+};
 
 // Standard Brand SVGs (Colored)
 const GitlabIcon = () => (
@@ -20,115 +28,93 @@ const SlackIcon = () => (
 
 
 
+type Integration = {
+    icon: React.ReactNode;
+    name: string;
+    status: "Available" | "Planned";
+    desc: string;
+    href?: string;
+};
+
+const INTEGRATIONS: Integration[] = [
+    {
+        icon: <Github className="w-8 h-8 text-[var(--foreground)]" />,
+        name: "GitHub",
+        status: "Available",
+        desc: "Automatic reviews on every pull request, inline comments on the changed lines, and @revio-bot replies.",
+        href: "/docs#github-connection",
+    },
+    {
+        icon: <SquareTerminal className="w-8 h-8 text-teal-500" />,
+        name: "Claude Code",
+        status: "Available",
+        desc: "Review local changes before you push, fix a PR's findings and check impact through Revio's hosted MCP server.",
+        href: "/docs#mcp",
+    },
+    {
+        icon: <Plug className="w-8 h-8 text-[var(--primary-text)]" />,
+        name: "Other MCP clients",
+        status: "Available",
+        desc: "Any client that supports remote MCP servers with an Authorization header can connect with the same URL and API key.",
+        href: "/docs#mcp",
+    },
+    {
+        icon: <GitlabIcon />,
+        name: "GitLab",
+        status: "Planned",
+        desc: "Merge request reviews. Revio is GitHub-first today.",
+    },
+    {
+        icon: <SlackIcon />,
+        name: "Slack",
+        status: "Planned",
+        desc: "Notifications when a review finishes or finds a critical issue.",
+    },
+];
+
+function IntegrationCard({ integration }: { integration: Integration }) {
+    const content = (
+        <>
+            <div className="flex items-start justify-between mb-6">
+                <div className="w-14 h-14 bg-[var(--code-bg)] rounded-lg flex items-center justify-center border border-[var(--code-border)]">
+                    {integration.icon}
+                </div>
+                <span
+                    className={`font-mono text-[10px] font-bold uppercase px-2 py-1 border ${
+                        integration.status === "Available"
+                            ? "border-green-500/40 text-green-700 dark:text-green-400 bg-[var(--success-subtle)]"
+                            : "border-[var(--code-border)] text-[var(--foreground)]/60"
+                    }`}
+                >
+                    {integration.status}
+                </span>
+            </div>
+            <h2 className="font-bold mb-2 text-lg">{integration.name}</h2>
+            <p className="text-sm text-[var(--foreground)]/70 leading-relaxed">{integration.desc}</p>
+        </>
+    );
+    const className = "block border border-[var(--code-border)] p-6 sm:p-8 bg-[var(--background)] transition-colors";
+    return integration.href ? (
+        <Link href={integration.href} className={`${className} hover:border-[var(--primary)]`}>
+            {content}
+        </Link>
+    ) : (
+        <div className={`${className} opacity-80`}>{content}</div>
+    );
+}
+
 export default function IntegrationsPage() {
     return (
-        <div className="w-full max-w-[1920px] mx-auto border-x border-[var(--code-border)] flex-1 bg-[var(--background)] flex flex-col">
-            <div className="p-12 lg:p-16 flex-1">
-                <span className="font-mono text-xs font-medium text-[var(--primary)] mb-4 block">[ CONNECTIVITY ]</span>
-                <h1 className="text-4xl sm:text-5xl font-bold mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700">INTEGRATIONS</h1>
-                <div className="max-w-4xl">
-                    <p className="text-xl text-[var(--foreground)]/80 leading-relaxed mb-12">
-                        Revio connects seamlessly with your existing workflow tools. Our AI Code Intelligence integrates natively with GitHub for powerful code review automation.
-                    </p>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-                        <div className="border border-[var(--code-border)] p-8 hover:border-[var(--primary)] transition-colors cursor-pointer group bg-[var(--background)]">
-                            <div className="w-16 h-16 bg-[var(--code-bg)] rounded-lg mb-6 flex items-center justify-center border border-[var(--code-border)]">
-                                <Github className="w-8 h-8 text-[var(--foreground)]" />
-                            </div>
-                            <h3 className="font-bold mb-2 group-hover:text-[var(--primary)] text-lg">GitHub</h3>
-                            <p className="text-sm opacity-70">Native integration for PR comments, checks, and @revio-bot conversations.</p>
-                        </div>
-                        <div className="border border-[var(--code-border)] p-8 hover:border-[var(--primary)] transition-colors cursor-pointer group bg-[var(--background)]">
-                            <div className="w-16 h-16 bg-[var(--code-bg)] rounded-lg mb-6 flex items-center justify-center border border-[var(--code-border)]">
-                                <GitlabIcon />
-                            </div>
-                            <h3 className="font-bold mb-2 group-hover:text-[var(--primary)] text-lg">GitLab (Planned)</h3>
-                            <p className="text-sm opacity-70">On roadmap. Core product support today is GitHub-first.</p>
-                        </div>
-                        <div className="border border-[var(--code-border)] p-8 hover:border-[var(--primary)] transition-colors cursor-pointer group bg-[var(--background)]">
-                            <div className="w-16 h-16 bg-[var(--code-bg)] rounded-lg mb-6 flex items-center justify-center border border-[var(--code-border)]">
-                                <SlackIcon />
-                            </div>
-                            <h3 className="font-bold mb-2 group-hover:text-[var(--primary)] text-lg">Slack (Planned)</h3>
-                            <p className="text-sm opacity-70">Planned notifications workflow for review completion and critical findings.</p>
-                        </div>
-                    </div>
-
-                    <h2 className="text-2xl font-bold mb-6 mt-16">[ AI_CODE_INTELLIGENCE ]</h2>
-                    <p className="text-lg text-[var(--foreground)]/70 mb-8">
-                        Revio v3.0 brings intelligent code understanding directly into your review workflow.
-                    </p>
-
-                    <h2 className="text-2xl font-bold mb-6 mt-12">[ LATEST_UPDATES ]</h2>
-                    <p className="text-lg text-[var(--foreground)]/70 mb-8">
-                        v3.3 made PR analysis more accurate with cross-file call linking for TypeScript, Python,
-                        Java, Rust, C/C++, Ruby, PHP and Go, PR-aware impact analysis, and a single review verdict.
-                    </p>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="border border-[var(--code-border)] p-6 bg-[var(--code-bg)] hover:border-[var(--primary)]/50 transition-colors">
-                            <div className="flex items-center gap-3 mb-4">
-                                <Brain className="w-6 h-6 text-[var(--primary)]" />
-                                <h3 className="font-bold text-lg">Graph-Based Analysis</h3>
-                            </div>
-                            <p className="text-sm opacity-70 mb-3">
-                                AST-powered code understanding that maps function relationships, call paths, and dependencies across your entire codebase.
-                            </p>
-                            <ul className="text-xs font-mono opacity-60 space-y-1">
-                                <li>- Function call mapping</li>
-                                <li>- Impact analysis</li>
-                                <li>- Entry point detection</li>
-                            </ul>
-                        </div>
-
-                        <div className="border border-[var(--code-border)] p-6 bg-[var(--code-bg)] hover:border-[var(--primary)]/50 transition-colors">
-                            <div className="flex items-center gap-3 mb-4">
-                                <Target className="w-6 h-6 text-[var(--primary)]" />
-                                <h3 className="font-bold text-lg">Confidence Scoring</h3>
-                            </div>
-                            <p className="text-sm opacity-70 mb-3">
-                                1-5 star merge readiness scores with multi-factor analysis including issues, security, and complexity impact.
-                            </p>
-                            <ul className="text-xs font-mono opacity-60 space-y-1">
-                                <li>- Risk level assessment</li>
-                                <li>- Security score (0-100)</li>
-                                <li>- Quality metrics</li>
-                            </ul>
-                        </div>
-
-                        <div className="border border-[var(--code-border)] p-6 bg-[var(--code-bg)] hover:border-[var(--primary)]/50 transition-colors">
-                            <div className="flex items-center gap-3 mb-4">
-                                <MessageSquare className="w-6 h-6 text-[var(--primary)]" />
-                                <h3 className="font-bold text-lg">Interactive Bot</h3>
-                            </div>
-                            <p className="text-sm opacity-70 mb-3">
-                                @revio-bot conversations in PR comments. Ask questions, get explanations, or trigger re-reviews naturally.
-                            </p>
-                            <ul className="text-xs font-mono opacity-60 space-y-1">
-                                <li>- &quot;Explain this&quot;</li>
-                                <li>- &quot;Why did you suggest X?&quot;</li>
-                                <li>- &quot;Re-review&quot;</li>
-                            </ul>
-                        </div>
-
-                        <div className="border border-[var(--code-border)] p-6 bg-[var(--code-bg)] hover:border-[var(--primary)]/50 transition-colors">
-                            <div className="flex items-center gap-3 mb-4">
-                                <Zap className="w-6 h-6 text-[var(--primary)]" />
-                                <h3 className="font-bold text-lg">Learning System</h3>
-                            </div>
-                            <p className="text-sm opacity-70 mb-3">
-                                Adapts to your team&apos;s feedback. Auto-suppresses low-value noise and learns from accepted/rejected suggestions.
-                            </p>
-                            <ul className="text-xs font-mono opacity-60 space-y-1">
-                                <li>- Feedback-driven suppression</li>
-                                <li>- Team preference profiles</li>
-                                <li>- Adoption tracking</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
+        <PageShell
+            eyebrow="Integrations"
+            title="Integrations"
+            intro="Revio works where you review code: on GitHub pull requests, and in your terminal through Claude Code and other MCP clients."
+        >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 max-w-6xl">
+                {INTEGRATIONS.map((integration) => (
+                    <IntegrationCard key={integration.name} integration={integration} />
+                ))}
             </div>
-        </div>
+        </PageShell>
     );
 }

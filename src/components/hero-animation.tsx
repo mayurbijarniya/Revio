@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GitPullRequest, GitBranch, ShieldCheck, FileText, CheckCircle2 } from "lucide-react";
+import { GitPullRequest, SquareTerminal, ShieldCheck, FileText, CheckCircle2 } from "lucide-react";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import Image from "next/image";
 
-function MobileAnimation() {
+function MobileAnimation({ animate }: { animate: boolean }) {
     // Same ~56px gap as desktop (card edge → engine edge)
     // Input cards: bottom=102, engine top=158 → gap=56px
     // Output cards: top=354, engine exit=298 → gap=56px
@@ -27,11 +28,13 @@ function MobileAnimation() {
                 <path d={pathQual} fill="none" strokeWidth="1" className="opacity-50" />
                 <path d={pathIns}  fill="none" strokeWidth="1" className="opacity-50" />
 
+                {animate && (<>
+
                 <circle r="3" fill="#60a5fa">
                     <animateMotion dur="2.5s" repeatCount="indefinite" path={pathPR} keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
                     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="2.5s" repeatCount="indefinite" />
                 </circle>
-                <circle r="3" fill="#f59e0b">
+                <circle r="3" fill="#14b8a6">
                     <animateMotion dur="2.5s" begin="1.2s" repeatCount="indefinite" path={pathMain} keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
                     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="2.5s" begin="1.2s" repeatCount="indefinite" />
                 </circle>
@@ -47,6 +50,7 @@ function MobileAnimation() {
                     <animateMotion dur="2s" begin="1.5s" repeatCount="indefinite" path={pathIns} keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
                     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="2s" begin="1.5s" repeatCount="indefinite" />
                 </circle>
+                </>)}
             </svg>
 
             <div className="absolute left-[10px] top-[52px] w-[162px] h-[50px] font-mono text-xs z-20">
@@ -65,12 +69,12 @@ function MobileAnimation() {
             <div className="absolute left-[188px] top-[52px] w-[162px] h-[50px] font-mono text-xs z-20">
                 <div className="absolute bottom-[-3px] left-1/2 -translate-x-1/2 w-2 h-2 bg-[var(--code-border)] rounded-full z-10" />
                 <div className="w-full h-full flex items-center gap-3 bg-[var(--background)] px-3 rounded-lg border border-[var(--code-border)] shadow-sm relative z-20">
-                    <div className="p-1.5 bg-amber-100 dark:bg-amber-900/30 rounded shrink-0">
-                        <GitBranch className="w-3.5 h-3.5 text-amber-500" />
+                    <div className="p-1.5 bg-teal-100 dark:bg-teal-900/30 rounded shrink-0">
+                        <SquareTerminal className="w-3.5 h-3.5 text-teal-500" />
                     </div>
                     <div>
-                        <div className="font-bold text-[var(--foreground)]">main</div>
-                        <div className="text-[9px] text-[var(--foreground)]/50">Production Branch</div>
+                        <div className="font-bold text-[var(--foreground)]">Claude Code</div>
+                        <div className="text-[9px] text-[var(--foreground)]/50">local diff · MCP</div>
                     </div>
                 </div>
             </div>
@@ -115,7 +119,7 @@ function MobileAnimation() {
     );
 }
 
-function DesktopAnimation() {
+function DesktopAnimation({ animate }: { animate: boolean }) {
     return (
         <div className="relative w-[700px] h-[400px]">
             <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-[var(--code-border)]" viewBox="0 0 700 400">
@@ -125,12 +129,14 @@ function DesktopAnimation() {
                 <path d="M 414 200 L 470 200" fill="none" strokeWidth="1" className="opacity-50" />
                 <path d="M 414 200 C 442 200, 442 300, 470 300" fill="none" strokeWidth="1" className="opacity-50" />
 
+                {animate && (<>
+
                 <circle r="3" fill="var(--info)">
                     <animateMotion dur="3s" repeatCount="indefinite" path="M 230 100 C 258 100, 258 200, 286 200" keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
                     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="3s" repeatCount="indefinite" />
                 </circle>
 
-                <circle r="3" fill="var(--warning)">
+                <circle r="3" fill="#14b8a6">
                     <animateMotion dur="3s" begin="1.5s" repeatCount="indefinite" path="M 230 300 C 258 300, 258 200, 286 200" keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
                     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="3s" begin="1.5s" repeatCount="indefinite" />
                 </circle>
@@ -149,6 +155,7 @@ function DesktopAnimation() {
                     <animateMotion dur="2s" begin="1.6s" repeatCount="indefinite" path="M 414 200 C 442 200, 442 300, 470 300" keyPoints="0;1" keyTimes="0;1" calcMode="linear" />
                     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="2s" begin="1.6s" repeatCount="indefinite" />
                 </circle>
+                </>)}
             </svg>
 
             <div className="absolute left-[30px] top-[70px] w-[200px] h-[60px] group font-mono text-xs">
@@ -166,13 +173,13 @@ function DesktopAnimation() {
 
             <div className="absolute left-[30px] top-[270px] w-[200px] h-[60px] group font-mono text-xs">
                 <div className="absolute right-[-2px] top-1/2 -translate-y-1/2 w-2 h-2 bg-[var(--code-border)] rounded-full z-10"></div>
-                <div className="w-full h-full flex items-center gap-3 bg-[var(--background)] px-4 rounded-lg border border-[var(--code-border)] shadow-sm hover:border-[var(--warning)] transition-colors z-20 relative">
-                    <div className="p-1.5 bg-[var(--warning-subtle)] rounded text-[var(--warning)]">
-                        <GitBranch className="w-4 h-4" />
+                <div className="w-full h-full flex items-center gap-3 bg-[var(--background)] px-4 rounded-lg border border-[var(--code-border)] shadow-sm hover:border-teal-500 transition-colors z-20 relative">
+                    <div className="p-1.5 bg-teal-100 dark:bg-teal-900/30 rounded text-teal-500">
+                        <SquareTerminal className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col">
-                        <span className="font-bold text-[var(--foreground)]">main</span>
-                        <span className="text-[10px] text-[var(--foreground)]/50">Production Branch</span>
+                        <span className="font-bold text-[var(--foreground)]">Claude Code</span>
+                        <span className="text-[10px] text-[var(--foreground)]/50">local diff · MCP</span>
                     </div>
                 </div>
             </div>
@@ -196,7 +203,7 @@ function DesktopAnimation() {
                 <div className="absolute left-[-2px] top-1/2 -translate-y-1/2 w-2 h-2 bg-[var(--code-border)] rounded-full z-10"></div>
                 <div className="w-full h-full flex items-center gap-3 bg-[var(--background)] px-4 rounded-lg border border-[var(--code-border)] shadow-sm opacity-90 z-20">
                     <ShieldCheck className="w-4 h-4 text-[var(--error)]" />
-                    <span className="font-medium">Security_Scan</span>
+                    <span className="font-medium">Security scan</span>
                 </div>
             </div>
 
@@ -204,7 +211,7 @@ function DesktopAnimation() {
                 <div className="absolute left-[-2px] top-1/2 -translate-y-1/2 w-2 h-2 bg-[var(--code-border)] rounded-full z-10"></div>
                 <div className="w-full h-full flex items-center gap-3 bg-[var(--background)] px-4 rounded-lg border border-[var(--code-border)] shadow-sm opacity-90 z-20">
                     <CheckCircle2 className="w-4 h-4 text-[var(--success)]" />
-                    <span className="font-medium">Code_Quality</span>
+                    <span className="font-medium">Code quality</span>
                 </div>
             </div>
 
@@ -212,7 +219,7 @@ function DesktopAnimation() {
                 <div className="absolute left-[-2px] top-1/2 -translate-y-1/2 w-2 h-2 bg-[var(--code-border)] rounded-full z-10"></div>
                 <div className="w-full h-full flex items-center gap-3 bg-[var(--background)] px-4 rounded-lg border border-[var(--code-border)] shadow-sm opacity-90 z-20">
                     <FileText className="w-4 h-4 text-[var(--info)]" />
-                    <span className="font-medium">Review_Insights</span>
+                    <span className="font-medium">Review insights</span>
                 </div>
             </div>
         </div>
@@ -222,6 +229,7 @@ function DesktopAnimation() {
 export function HeroAnimation() {
     const [mounted, setMounted] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const reducedMotion = useReducedMotion();
 
     useEffect(() => {
         setMounted(true);
@@ -234,7 +242,7 @@ export function HeroAnimation() {
     if (!mounted) return null;
 
     return (
-        <div className="relative w-full h-full min-h-[350px] md:min-h-[450px] flex items-center justify-center bg-[var(--code-bg)] overflow-hidden font-mono text-xs select-none">
+        <div aria-hidden="true" className="relative w-full h-full min-h-[350px] md:min-h-[450px] flex items-center justify-center bg-[var(--code-bg)] overflow-hidden font-mono text-xs select-none">
             <div
                 className="absolute inset-0 opacity-20"
                 style={{
@@ -246,11 +254,11 @@ export function HeroAnimation() {
             <div className="relative z-10 w-full flex items-center justify-center">
                 {isMobile ? (
                     <div className="scale-[0.7] sm:scale-[0.85] md:scale-[0.95] origin-center">
-                        <MobileAnimation />
+                        <MobileAnimation animate={!reducedMotion} />
                     </div>
                 ) : (
                     <div className="scale-[0.75] xl:scale-[0.95] 2xl:scale-100 origin-center">
-                        <DesktopAnimation />
+                        <DesktopAnimation animate={!reducedMotion} />
                     </div>
                 )}
             </div>

@@ -160,7 +160,7 @@ function DocList({ items }: { items: string[] }) {
     <ul className="space-y-1.5 sm:space-y-2 mb-4 sm:mb-6">
       {items.map((item, i) => (
         <li key={i} className="flex items-start gap-2 sm:gap-3 text-sm sm:text-base text-[var(--foreground)]/70">
-          <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 mt-0.5 sm:mt-1 text-[var(--primary)] flex-shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 mt-0.5 sm:mt-1 text-[var(--primary-text)] flex-shrink-0" />
           <span>{item}</span>
         </li>
       ))}
@@ -176,7 +176,7 @@ function DocNote({ type = "info", children }: { type?: "info" | "warning" | "suc
   };
 
   const icons = {
-    info: <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--primary)] flex-shrink-0" />,
+    info: <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--primary-text)] flex-shrink-0" />,
     warning: <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 flex-shrink-0" />,
     success: <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-green-500 flex-shrink-0" />,
   };
@@ -208,6 +208,19 @@ export default function DocsPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // Open the section named in the URL hash (e.g. /docs#mcp) and follow hash changes
+  useEffect(() => {
+    const openFromHash = () => {
+      const id = window.location.hash.slice(1);
+      if (sections.some((section) => section.id === id)) {
+        setActiveSection(id as DocSection);
+      }
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+  }, []);
+
   const filteredSections = sections.filter(section =>
     section.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     section.id.toLowerCase().includes(searchQuery.toLowerCase())
@@ -232,13 +245,14 @@ export default function DocsPage() {
             {/* Search Bar - Theme Compatible */}
             <div className="px-2 sm:px-3 mb-8">
               <div className="relative group">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--foreground)]/20 group-focus-within:text-[var(--primary)] transition-colors pointer-events-none" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--foreground)]/20 group-focus-within:text-[var(--primary-text)] transition-colors pointer-events-none" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="SEARCH_CODE..."
+                  placeholder="Search docs..."
+                  aria-label="Search documentation"
                   className="w-full bg-[var(--code-bg)] border border-[var(--code-border)] py-2.5 pl-9 pr-3 text-[10px] sm:text-xs font-mono text-[var(--foreground)] placeholder:text-[var(--foreground)]/20 focus:outline-none focus:border-[var(--primary)]/50 focus:ring-1 focus:ring-[var(--primary)]/10 transition-all rounded-sm"
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1 items-center opacity-10 group-focus-within:opacity-30 transition-opacity">
@@ -259,9 +273,12 @@ export default function DocsPage() {
                         onClick={() => {
                           setActiveSection(section.id);
                           setSidebarOpen(false);
+                          window.history.replaceState(null, "", `#${section.id}`);
+                          window.scrollTo({ top: 0 });
                         }}
+                        aria-current={isActive ? "page" : undefined}
                         className={`w-full flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-2.5 text-xs sm:text-sm font-medium transition-colors text-left ${isActive
-                          ? "bg-[var(--primary)] text-[var(--background)]"
+                          ? "bg-[var(--primary)] text-white"
                           : "text-[var(--foreground)]/70 hover:bg-[var(--code-bg)] hover:text-[var(--foreground)]"
                           }`}
                       >
@@ -287,7 +304,7 @@ export default function DocsPage() {
                     href="https://github.com/apps/revio-bot"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm text-[var(--foreground)]/70 hover:text-[var(--primary)] transition-colors"
+                    className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm text-[var(--foreground)]/70 hover:text-[var(--primary-text)] transition-colors"
                   >
                     <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     Install Revio Bot
@@ -297,7 +314,7 @@ export default function DocsPage() {
                 <li>
                   <Link
                     href="/changelog"
-                    className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm text-[var(--foreground)]/70 hover:text-[var(--primary)] transition-colors"
+                    className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm text-[var(--foreground)]/70 hover:text-[var(--primary-text)] transition-colors"
                   >
                     <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     Changelog
@@ -338,7 +355,7 @@ export default function DocsPage() {
                 "Codebase Indexing - Vector embeddings for semantic code search",
                 "Natural Language Chat - Ask questions about your code in plain English",
                 "Custom Review Rules - Define your own patterns and standards",
-                "Security Scanner - 40+ vulnerability pattern detection",
+                "Security Scanner - 30 checks across 16 CWE types",
                 "Team Collaboration - Organizations with role-based access control",
                 "Coding Standards Auto-Detection - Reads .claude.md, .cursorrules, and more",
               ]} />
@@ -656,7 +673,7 @@ export default function DocsPage() {
               <DocHeading id="security-scanner">Security Scanner</DocHeading>
               <DocParagraph>
                 Revio features a specialized security engine that runs alongside every PR review.
-                It uses pattern-based detection to identify common vulnerabilities and security smells.
+                It runs 30 pattern checks across 16 CWE types on the added lines, and the AI confirms or rejects each finding.
               </DocParagraph>
 
               <DocSubHeading>Core Protections</DocSubHeading>
@@ -664,9 +681,9 @@ export default function DocsPage() {
                 "Hardcoded Secrets - Detection of API keys, tokens, and credentials in code",
                 "SQL Injection - Identification of unparameterized database queries",
                 "Cross-Site Scripting (XSS) - Catching unsafe rendering of user-controlled data",
-                "SSRF - Detecting vulnerable URL construction and server-side fetching",
-                "Remote Code Execution (RCE) - Flagging dangerous use of code execution functions (e.g. e-v-a-l) or system shells",
-                "Weak Cryptography - Identifying obsolete hashing algorithms (MD5, SHA1)",
+                "Command Injection - Flagging dynamic code execution and shell commands built from input",
+                "Weak Cryptography - Obsolete hashes (MD5, SHA1), weak ciphers and insecure randomness",
+                "Insecure Configuration - JWT, CSRF, CORS wildcards, debug mode and disabled TLS checks",
               ]} />
 
               <DocSubHeading>Severity Levels</DocSubHeading>
@@ -680,10 +697,10 @@ export default function DocsPage() {
                 "Low - Security best practice recommendation",
               ]} />
 
-              <DocSubHeading>Zero Data Retention Policy</DocSubHeading>
+              <DocSubHeading>Your Code and AI Training</DocSubHeading>
               <DocParagraph>
-                Security is our priority. Revio does NOT use your code to train base AI models.
-                All analysis is performed in ephemeral environments that are destroyed after the review completes.
+                Revio does not use your code to train AI models. Code is sent to the AI provider only to write your
+                reviews. Indexed code chunks are kept so reviews have context, and are deleted when you disconnect the repository.
               </DocParagraph>
 
               <DocNote type="info">
