@@ -1,8 +1,9 @@
 "use client";
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
-import { AlertTriangle, RefreshCw, Home } from "lucide-react";
+import { AlertTriangle, RefreshCw, RotateCw, Home } from "lucide-react";
 import Link from "next/link";
+import { primaryButtonClass, secondaryButtonClass } from "@/components/ui/app-shell";
 
 interface Props {
   children: ReactNode;
@@ -44,6 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
     this.setState({ hasError: false, error: null });
   };
 
+  /** Full reload, for errors that come back every time the page renders */
   private handleReload = () => {
     window.location.reload();
   };
@@ -61,8 +63,8 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="max-w-lg w-full text-center">
             {/* Icon */}
             <div className="mb-6">
-              <div className="mx-auto w-16 h-16 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center">
-                <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-400" />
+              <div className="mx-auto w-16 h-16 bg-[var(--error-subtle)] rounded-full flex items-center justify-center">
+                <AlertTriangle className="w-8 h-8 text-[var(--error-text)]" aria-hidden="true" />
               </div>
             </div>
 
@@ -71,7 +73,7 @@ export class ErrorBoundary extends Component<Props, State> {
               Something went wrong
             </h1>
             <p className="text-gray-600 dark:text-gray-400 mb-8">
-              We hit an unexpected error. Don&apos;t worry — your data is safe.
+              We hit an unexpected error. Your data is safe.
             </p>
 
             {/* Error details in dev mode */}
@@ -90,34 +92,34 @@ export class ErrorBoundary extends Component<Props, State> {
 
             {/* Action buttons */}
             <div className="flex gap-3 justify-center flex-wrap">
-              <button
-                onClick={this.handleReset}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Try Again
+              <button type="button" onClick={this.handleReset} className={primaryButtonClass}>
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                Try again
               </button>
 
-              <button
-                onClick={this.handleReload}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] transition-colors whitespace-nowrap"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Reload Page
+              <button type="button" onClick={this.handleReload} className={secondaryButtonClass}>
+                <RotateCw className="w-4 h-4" aria-hidden="true" />
+                Reload page
               </button>
 
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
-              >
-                <Home className="w-4 h-4" />
-                Dashboard
+              <Link href="/dashboard" className={secondaryButtonClass}>
+                <Home className="w-4 h-4" aria-hidden="true" />
+                Go to dashboard
               </Link>
             </div>
 
             {/* Support message */}
-            <p className="text-gray-500 dark:text-gray-600 text-sm mt-8">
-              If this keeps happening, please contact support.
+            <p className="text-gray-600 dark:text-gray-400 text-sm mt-8">
+              If this keeps happening,{" "}
+              <a
+                href="https://github.com/mayurbijarniya/Revio/issues"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[var(--primary-text)] underline underline-offset-2"
+              >
+                report it on GitHub
+              </a>
+              .
             </p>
           </div>
         </div>

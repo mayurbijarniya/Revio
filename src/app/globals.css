@@ -99,6 +99,10 @@ html {
   --primary-light: #6366F1;
   /* Primary used as text: readable on both backgrounds (lighter in dark mode) */
   --primary-text: #4F46E5;
+  /* Status colors used as text: darker than the badge colors so small text stays readable */
+  --success-text: #047857;
+  --warning-text: #B45309;
+  --error-text: #DC2626;
   --primary-subtle: #EEF2FF;
 
   --accent: #14B8A6;
@@ -150,6 +154,21 @@ html {
   /* Dark mode brand adjustments */
   --primary-subtle: rgba(99, 102, 241, 0.16);
   --primary-text: #A5B4FC;
+  --success-text: #34D399;
+  --warning-text: #FBBF24;
+  --error-text: #F87171;
+
+  /* App dark mode uses the same GitHub-style neutrals as the marketing site.
+     Tailwind's gray-300..950 utilities read these variables, so existing
+     dark:bg-gray-800 / dark:border-gray-700 / dark:text-gray-400 classes match. */
+  --color-gray-300: #c9d1d9;
+  --color-gray-400: #8b949e;
+  --color-gray-500: #6e7681;
+  --color-gray-600: #484f58;
+  --color-gray-700: #30363d;
+  --color-gray-800: #161b22;
+  --color-gray-900: #0d1117;
+  --color-gray-950: #010409;
   --accent-subtle: rgba(20, 184, 166, 0.15);
   --success-subtle: rgba(46, 160, 67, 0.15);
   --warning-subtle: rgba(187, 128, 9, 0.15);
@@ -284,7 +303,7 @@ body {
   font-family: 'Monaco', 'Menlo', 'Consolas', 'Courier New', monospace;
   font-size: 0.85em;
   font-weight: 500;
-  color: #4F46E5;
+  color: var(--primary-text);
   word-break: break-word;
   background: none;
   border: none;
@@ -394,7 +413,7 @@ body {
 }
 
 .dark .markdown-renderer a {
-  color: #58a6ff;
+  color: #818CF8;
 }
 
 /* ============================================
@@ -526,7 +545,7 @@ body {
 }
 
 .nav-logo-icon {
-  color: #4F46E5;
+  color: var(--primary-text);
   width: 24px;
   height: 24px;
 }
@@ -560,20 +579,19 @@ body {
 /* Active state - Brand Purple/Indigo visual indicator */
 .nav-item.active {
   background: #EEF2FF;
-  color: #4F46E5;
+  color: var(--primary-text);
   font-weight: 600;
 }
 
 .dark .nav-item.active {
-  background: #7C3AED;
-  /* Violet 600 - To ensure it looks PURPLE not Blue */
+  background: #4F46E5;
   color: #FFFFFF;
 }
 
 /* Alternative: Left border accent variant */
 .nav-item.active-border {
   background: #EEF2FF;
-  color: #4F46E5;
+  color: var(--primary-text);
   font-weight: 600;
   border-left: 3px solid #4F46E5;
   padding-left: 13px;
@@ -672,7 +690,7 @@ body {
 }
 
 .settings-tab.active {
-  color: #4F46E5;
+  color: var(--primary-text);
   border-bottom-color: #4F46E5;
   font-weight: 600;
 }
@@ -753,7 +771,7 @@ body {
    CTA LINKS & BUTTONS
    ============================================ */
 .cta-link {
-  color: #4F46E5;
+  color: var(--primary-text);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -871,7 +889,7 @@ body {
 }
 
 .empty-state-icon svg {
-  color: #4F46E5;
+  color: var(--primary-text);
   width: 40px;
   height: 40px;
 }
@@ -936,7 +954,7 @@ body {
 .repo-selector-button.active {
   background: #EEF2FF;
   border-color: #4F46E5;
-  color: #4F46E5;
+  color: var(--primary-text);
 }
 
 .repo-dropdown-menu {
@@ -1015,7 +1033,7 @@ body {
 
 .repo-dropdown-item.selected {
   background: #EEF2FF;
-  color: #4F46E5;
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -1034,7 +1052,7 @@ body {
 }
 
 .repo-dropdown-item.selected .repo-lang {
-  color: #4F46E5;
+  color: var(--primary-text);
   opacity: 0.8;
 }
 
@@ -1159,7 +1177,7 @@ body {
 }
 
 .dark .repo-selector-dropdown:hover {
-  border-color: #58a6ff !important;
+  border-color: #818CF8 !important;
 }
 
 .dark .text-gray-700 {
@@ -1202,7 +1220,7 @@ body {
 
 /* Buttons & Links */
 .dark .cta-link {
-  color: #58a6ff !important;
+  color: #818CF8 !important;
 }
 
 .dark .cta-link:hover {
@@ -1253,8 +1271,8 @@ body {
 }
 
 .dark .settings-tab.active {
-  color: #58a6ff !important;
-  border-bottom-color: #58a6ff !important;
+  color: #818CF8 !important;
+  border-bottom-color: #818CF8 !important;
 }
 
 /* Breadcrumbs */
@@ -1294,4 +1312,10 @@ body:has(.no-footer) footer {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Keyboard focus: one visible, on-brand focus ring for every interactive element */
+:where(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
 }

@@ -26,6 +26,8 @@ import {
 import { cn } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState, primaryButtonClass, secondaryButtonClass } from "@/components/ui/app-shell";
+import Link from "next/link";
 
 interface Repository {
   id: string;
@@ -877,9 +879,9 @@ export function ChatLayout({
         <div className="px-3 min-h-[65px] flex items-center border-b border-gray-200 dark:border-gray-800">
           <button
             onClick={handleNewChat}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] transition-all font-medium text-sm"
+            className={cn(primaryButtonClass, "w-full py-2.5")}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             New Chat
           </button>
         </div>
@@ -891,13 +893,13 @@ export function ChatLayout({
               <div className="w-10 h-10 mx-auto mb-2 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center">
                 <MessageSquare className="w-5 h-5 text-gray-400 dark:text-gray-500" />
               </div>
-              <p className="text-xs">No conversations yet</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">No conversations yet</p>
             </div>
           ) : (
             <div className="space-y-1">
               {pinnedConvs.length > 0 && (
                 <>
-                  <p className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Pinned</p>
+                  <p className="px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">Pinned</p>
                   {pinnedConvs.map((conv) => (
                     renderConversation(conv)
                   ))}
@@ -908,7 +910,7 @@ export function ChatLayout({
                 if (group.length === 0) return null;
                 return (
                   <div key={label}>
-                    <p className="px-2 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{label}</p>
+                    <p className="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">{label}</p>
                     {group.map((conv) => (
                       renderConversation(conv)
                     ))}
@@ -932,10 +934,10 @@ export function ChatLayout({
           <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 sticky top-0 z-10">
             <button
               onClick={handleMobileBack}
-              className="p-1 -ml-1 text-gray-600 dark:text-gray-400"
+              className="inline-flex items-center justify-center w-10 h-10 -ml-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               aria-label="Back to conversations"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="font-medium truncate flex-1 text-gray-900 dark:text-white">
               {selectedConversation ? currentConversation?.title || "Chat" : "New chat"}
@@ -945,7 +947,7 @@ export function ChatLayout({
 
         {/* Header with Repo Selector and Mode - when creating new chat */}
         {!selectedConversation && repositories.length > 0 && (
-          <div className="sticky top-0 z-50 flex items-center gap-3 px-6 min-h-[65px] border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex-wrap">
+          <div className="sticky top-0 z-50 flex items-center gap-3 px-4 md:px-6 py-3 min-h-[65px] border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex-wrap">
             {/* Mode Selector */}
             <div className="flex items-center gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
               <button
@@ -1030,7 +1032,7 @@ export function ChatLayout({
                           className={cn(
                             "w-4 h-4 rounded border flex items-center justify-center transition-colors",
                             isSelected
-                              ? "bg-indigo-600 border-indigo-600"
+                              ? "bg-[#4F46E5] border-[#4F46E5]"
                               : "border-gray-300 dark:border-gray-600"
                           )}
                         >
@@ -1076,11 +1078,11 @@ export function ChatLayout({
           className="flex-1 overflow-y-auto px-4 md:px-6 lg:px-10 py-6 pb-64 md:pb-56 scrollbar-hide"
         >
           {error && (
-            <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-3">
-              <AlertCircle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0" />
-              <span className="text-sm text-red-600 dark:text-red-400 flex-1">{error}</span>
-              <button onClick={() => setError(null)} className="text-red-400 hover:text-red-600 dark:hover:text-red-300 transition-colors" aria-label="Dismiss error">
-                <X className="w-4 h-4" />
+            <div role="alert" className="max-w-3xl mx-auto mb-4 p-3 bg-[var(--error-subtle)] border border-red-200 dark:border-red-900/60 rounded-lg flex items-center gap-3">
+              <AlertCircle className="w-4 h-4 text-[var(--error-text)] shrink-0" aria-hidden="true" />
+              <span className="text-sm text-[var(--error-text)] flex-1">{error}</span>
+              <button type="button" onClick={() => setError(null)} className="p-1.5 rounded text-[var(--error-text)] opacity-70 hover:opacity-100 transition-opacity" aria-label="Dismiss error">
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -1093,8 +1095,24 @@ export function ChatLayout({
                   <span className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce [animation-delay:150ms]" />
                   <span className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce [animation-delay:300ms]" />
                 </div>
-                <p className="text-xs text-gray-400 dark:text-gray-500">Loading conversation...</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400" role="status">Loading conversation…</p>
               </div>
+            </div>
+          ) : messages.length === 0 && !selectedConversation && repositories.length === 0 ? (
+            <div className="h-full flex items-center justify-center">
+              <EmptyState
+                icon={FolderGit2}
+                title="No indexed repositories yet"
+                description="Chat answers questions using your indexed code. Connect a repository and wait for indexing to finish, then come back here."
+                action={
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Link href="/dashboard/repos" className={primaryButtonClass}>
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      Connect a repository
+                    </Link>
+                  </div>
+                }
+              />
             </div>
           ) : messages.length === 0 && !selectedConversation ? (
             <div className="h-full flex items-center justify-center">
@@ -1107,9 +1125,9 @@ export function ChatLayout({
                   Ask questions about your code, find specific functions, understand architecture.
                 </p>
                 {selectedRepos.length === 0 && repositories.length > 0 && (
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-500 dark:text-gray-400">
-                    <FolderGit2 className="w-4 h-4" />
-                    Select repositories to get started
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300">
+                    <FolderGit2 className="w-4 h-4" aria-hidden="true" />
+                    Choose one or more repositories above to get started
                   </div>
                 )}
               </div>
@@ -1122,15 +1140,17 @@ export function ChatLayout({
                   {message.role === "user" && (
                     <div className="max-w-3xl mx-auto my-6">
                       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-3 shadow-sm">
-                        <p className="text-sm text-gray-800 dark:text-gray-200 text-left leading-relaxed">{message.content}</p>
+                        <p className="text-sm sm:text-[15px] text-gray-900 dark:text-gray-100 text-left leading-relaxed whitespace-pre-wrap break-words">
+                          {message.content}
+                        </p>
                       </div>
                     </div>
                   )}
 
                   {/* AI Response - NO container, flows directly on background */}
                   {message.role === "assistant" && (
-                    <div className="max-w-3xl mx-auto px-6">
-                      <div className="text-[13px] text-gray-600 dark:text-gray-400 leading-relaxed space-y-4">
+                    <div className="max-w-3xl mx-auto px-1 sm:px-6">
+                      <div className="text-gray-800 dark:text-gray-200 leading-relaxed space-y-4 break-words">
                         <MarkdownRenderer
                           content={message.content}
                           isStreaming={isLoading && message.id.startsWith("streaming-")}
@@ -1159,11 +1179,11 @@ export function ChatLayout({
         {!isAtBottom && selectedConversation && (
           <button
             onClick={scrollToBottom}
-            className="absolute bottom-44 right-8 z-40 p-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-md hover:shadow-lg hover:border-indigo-400 transition-all text-gray-500 hover:text-indigo-600"
+            className="absolute bottom-48 right-4 sm:right-8 z-40 p-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-md hover:shadow-lg hover:border-indigo-400 dark:hover:border-indigo-500 transition-all text-gray-600 dark:text-gray-300 hover:text-[var(--primary-text)] dark:hover:text-[var(--primary-text)]"
             title="Scroll to bottom"
             aria-label="Scroll to bottom"
           >
-            <ChevronsDown className="w-4 h-4" />
+            <ChevronsDown className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
 
@@ -1172,9 +1192,9 @@ export function ChatLayout({
           <div className="fixed bottom-6 left-4 md:left-72 right-4 md:right-6 z-50">
             <div className="max-w-3xl mx-auto rounded-lg focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-0">
               {/* Status Bar */}
-              <div className="flex justify-between items-center px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 border-b-0 rounded-t-lg">
+              <div className="flex flex-wrap justify-between items-center gap-2 px-3 sm:px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 border-b-0 rounded-t-lg">
                 {/* Left: Repository info & Mode badge */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                   {/* Mode Badge */}
                   {(() => {
                     const currentConv = conversations.find((c) => c.id === selectedConversation);
@@ -1182,21 +1202,21 @@ export function ChatLayout({
                     return (
                       <div
                         className={cn(
-                          "flex items-center gap-1 px-2 py-1 rounded text-xs font-medium",
+                          "flex shrink-0 items-center gap-1 px-2 py-1 rounded text-xs font-medium",
                           mode === "full_repo"
-                            ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
-                            : "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400"
+                            ? "bg-[var(--warning-subtle)] text-[var(--warning-text)]"
+                            : "bg-[var(--primary-subtle)] text-[var(--primary-text)]"
                         )}
                         title={mode === "full_repo" ? "Full Repo Mode - Complete context" : "Smart Mode - Relevant chunks"}
                       >
                         {mode === "full_repo" ? (
                           <>
-                            <FileText className="w-3 h-3" />
+                            <FileText className="w-3 h-3" aria-hidden="true" />
                             Full
                           </>
                         ) : (
                           <>
-                            <Search className="w-3 h-3" />
+                            <Search className="w-3 h-3" aria-hidden="true" />
                             Smart
                           </>
                         )}
@@ -1205,9 +1225,12 @@ export function ChatLayout({
                   })()}
 
                   {selectedRepos.length > 0 && (
-                    <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                      <FolderGit2 className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                      <span className="truncate max-w-[200px] font-medium text-gray-700 dark:text-gray-300">
+                    <div className="flex items-center gap-1.5 min-w-0 text-sm text-gray-700 dark:text-gray-300">
+                      <FolderGit2 className="w-4 h-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                      <span
+                        className="truncate font-medium text-gray-700 dark:text-gray-300"
+                        title={selectedRepos.map((r) => r.fullName).join(", ")}
+                      >
                         {selectedRepos.map(r => r.fullName).join(", ")}
                       </span>
                     </div>
@@ -1215,20 +1238,23 @@ export function ChatLayout({
                 </div>
 
                 {/* Right: Actions */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center shrink-0">
                   <button
+                    type="button"
                     onClick={copyMarkdown}
-                    className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded text-xs text-gray-600 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                    aria-label={copySuccess ? "Conversation copied as Markdown" : "Copy conversation as Markdown"}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[32px] border border-gray-300 dark:border-gray-600 rounded text-xs text-gray-700 dark:text-gray-300 hover:border-indigo-400 hover:text-[var(--primary-text)] transition-colors cursor-pointer"
                   >
                     {copySuccess ? (
                       <>
-                        <Check className="w-3 h-3" />
+                        <Check className="w-3 h-3 text-[var(--success-text)]" aria-hidden="true" />
                         Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3 h-3" />
-                        Copy as markdown
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                        <span className="sm:hidden">Copy</span>
+                        <span className="hidden sm:inline">Copy as markdown</span>
                       </>
                     )}
                   </button>
@@ -1257,9 +1283,9 @@ export function ChatLayout({
                     type="submit"
                     aria-label="Send message"
                     disabled={isLoading || !input.trim()}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors"
                   >
-                    <ArrowUp className="w-4 h-4 text-white" />
+                    <ArrowUp className="w-4 h-4 text-white" aria-hidden="true" />
                   </button>
                 </div>
               </form>
@@ -1282,9 +1308,11 @@ export function ChatLayout({
                   onKeyDown={(e) => handleSubmitKey(e, submitCurrentInput)}
                   aria-label="Question about the codebase"
                   placeholder={
-                    selectedRepos.length > 0
-                      ? "Ask about the codebase... (Shift+Enter for new line)"
-                      : "Select repositories first"
+                    repositories.length === 0
+                      ? "Connect and index a repository to start chatting"
+                      : selectedRepos.length > 0
+                        ? "Ask about the codebase... (Shift+Enter for new line)"
+                        : "Choose a repository above to start"
                   }
                   disabled={isLoading || (!selectedConversation && selectedRepos.length === 0)}
                   className="w-full px-5 py-4 pr-14 bg-transparent rounded-lg focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-all text-base leading-relaxed text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 resize-none overflow-hidden"
@@ -1293,9 +1321,9 @@ export function ChatLayout({
                   type="submit"
                   aria-label="Send message"
                   disabled={isLoading || !input.trim() || (!selectedConversation && selectedRepos.length === 0)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-colors"
                 >
-                  <ArrowUp className="w-4 h-4 text-white" />
+                  <ArrowUp className="w-4 h-4 text-white" aria-hidden="true" />
                 </button>
               </div>
             </form>
@@ -1318,17 +1346,30 @@ export function ChatLayout({
 
       {/* Rename Dialog */}
       {renameDialogOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50">
-          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xl max-w-md w-full mx-4">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isRenaming) closeRenameDialog();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-conversation-title"
+            className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl max-w-md w-full"
+          >
             <div className="p-5 border-b border-gray-200 dark:border-gray-700">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Rename Conversation</h3>
+                <h3 id="rename-conversation-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Rename conversation
+                </h3>
                 <button
+                  type="button"
                   onClick={closeRenameDialog}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                  className="p-2 -mr-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                   aria-label="Close rename dialog"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1341,23 +1382,25 @@ export function ChatLayout({
                 aria-label="Conversation title"
                 placeholder="Enter new title..."
                 autoFocus
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
               />
             </div>
             <div className="p-5 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-3">
               <button
+                type="button"
                 onClick={closeRenameDialog}
                 disabled={isRenaming}
-                className="px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors disabled:opacity-50"
+                className={secondaryButtonClass}
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleRename}
                 disabled={isRenaming || !renameInput.trim()}
-                className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                className={primaryButtonClass}
               >
-                {isRenaming && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isRenaming && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 Save
               </button>
             </div>

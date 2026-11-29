@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -75,29 +76,32 @@ export default async function Settings() {
     },
   });
 
+  // SettingsPage reads the active tab from the URL (useSearchParams), which needs a Suspense boundary
   return (
-    <SettingsPage
-      user={{
-        id: user.id,
-        githubId: user.githubId,
-        githubUsername: user.githubUsername,
-        email: user.email,
-        avatarUrl: user.avatarUrl,
-        plan: user.plan,
-        reviewProvider: isReviewProvider(user.reviewProvider) ? user.reviewProvider : DEFAULT_REVIEW_PROVIDER,
-        createdAt: user.createdAt,
-      }}
-      deepSeekAvailable={isDeepSeekAvailable()}
-      stats={{
-        repositories: repoCount,
-        conversations: conversationCount,
-        reviews: reviewCount,
-        messages: messageCount,
-      }}
-      monthlyUsage={{
+    <Suspense>
+        <SettingsPage
+        user={{
+          id: user.id,
+          githubId: user.githubId,
+          githubUsername: user.githubUsername,
+          email: user.email,
+          avatarUrl: user.avatarUrl,
+          plan: user.plan,
+          reviewProvider: isReviewProvider(user.reviewProvider) ? user.reviewProvider : DEFAULT_REVIEW_PROVIDER,
+          createdAt: user.createdAt,
+        }}
+        deepSeekAvailable={isDeepSeekAvailable()}
+        stats={{
+          repositories: repoCount,
+          conversations: conversationCount,
+          reviews: reviewCount,
+          messages: messageCount,
+        }}
+        monthlyUsage={{
         reviews: monthlyReviews,
         messages: monthlyMessages,
       }}
-    />
+      />
+    </Suspense>
   );
 }

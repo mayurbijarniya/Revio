@@ -41,6 +41,7 @@ export default async function RepoDetailPage({ params }: PageProps) {
           prUrl: true,
           status: true,
           summary: true,
+          recommendation: true,
           createdAt: true,
         },
         orderBy: { createdAt: "desc" },

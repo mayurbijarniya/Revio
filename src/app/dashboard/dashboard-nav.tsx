@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -71,6 +71,31 @@ export function DashboardNav({ user }: DashboardNavProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
+  // Close menus on Escape and whenever the route changes
+  useEffect(() => {
+    if (!mobileMenuOpen && !userMenuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+        setUserMenuOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen, userMenuOpen]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setUserMenuOpen(false);
+  }, [pathname]);
+
+  const planLabel = user.plan.toUpperCase();
+  const planBadgeClass = cn("team-badge", user.plan !== "free" && "pro");
+
+  function isActivePath(href: string) {
+    return pathname === href || pathname.startsWith(`${href}/`);
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/");
@@ -92,19 +117,17 @@ export function DashboardNav({ user }: DashboardNavProps) {
           {/* Center: Navigation */}
           <div className="hidden sm:flex justify-center items-center space-x-1">
             {navItems.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+              const isActive = isActivePath(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={cn(
-                    "nav-item",
-                    isActive ? "active" : ""
-                  )}
+                  aria-label={item.label}
+                  title={item.label}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn("nav-item", isActive && "active")}
                 >
-                  <item.icon className="w-4 h-4" />
+                  <item.icon className="w-4 h-4" aria-hidden="true" />
                   <span className="hidden xl:inline">{item.label}</span>
                 </Link>
               );
@@ -115,26 +138,26 @@ export function DashboardNav({ user }: DashboardNavProps) {
           <div className="flex items-center justify-end gap-2 lg:gap-4">
             <ThemeSwitcher />
             {/* Plan badge */}
-            <span
-
-              className={cn(
-                "hidden xl:inline-flex team-badge",
-                user.plan === "free" ? "" : user.plan === "pro" ? "pro" : ""
-              )}
-            >
-              {user.plan.toUpperCase()}
-            </span>
+            <span className={cn("hidden xl:inline-flex", planBadgeClass)}>{planLabel}</span>
 
             {/* User dropdown */}
             <div className="relative">
               <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(!userMenuOpen);
+                  setMobileMenuOpen(false);
+                }}
+                aria-label={`Account menu for ${user.username}`}
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                aria-controls="dashboard-user-menu"
                 className="flex items-center gap-2 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700"
               >
                 {user.avatarUrl ? (
                   <Image
                     src={user.avatarUrl}
-                    alt={user.username}
+                    alt=""
                     width={32}
                     height={32}
                     className="w-8 h-8 rounded-full object-cover"
@@ -144,42 +167,52 @@ export function DashboardNav({ user }: DashboardNavProps) {
                     <User className="w-4 h-4 text-gray-600 dark:text-gray-300" />
                   </div>
                 )}
-                <ChevronDown className="w-4 h-4 text-gray-500 hidden sm:block" />
+                <ChevronDown className="w-4 h-4 text-gray-500 dark:text-gray-400 hidden sm:block" aria-hidden="true" />
               </button>
 
               {userMenuOpen && (
                 <>
                   <div
                     className="fixed inset-0 z-10"
+                    aria-hidden="true"
                     onClick={() => setUserMenuOpen(false)}
                   />
-                  <div className="absolute right-0 top-full origin-top-right mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-20">
+                  <div
+                    id="dashboard-user-menu"
+                    role="menu"
+                    aria-label="Account"
+                    className="absolute right-0 top-full origin-top-right mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-20"
+                  >
                     <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">{user.username}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{user.plan} plan</p>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{user.username}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">{user.plan} plan</p>
                     </div>
                     <div className="py-1">
                       <Link
                         href="/dashboard/billing"
+                        role="menuitem"
                         className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                         onClick={() => setUserMenuOpen(false)}
                       >
-                        <CreditCard className="w-4 h-4" />
+                        <CreditCard className="w-4 h-4" aria-hidden="true" />
                         Billing
                       </Link>
                       <Link
                         href="/dashboard/settings"
+                        role="menuitem"
                         className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                         onClick={() => setUserMenuOpen(false)}
                       >
-                        <Settings className="w-4 h-4" />
+                        <Settings className="w-4 h-4" aria-hidden="true" />
                         Settings
                       </Link>
                       <button
+                        type="button"
+                        role="menuitem"
                         onClick={handleLogout}
                         className="flex items-center gap-2 w-full px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
                       >
-                        <LogOut className="w-4 h-4" />
+                        <LogOut className="w-4 h-4" aria-hidden="true" />
                         Sign out
                       </button>
                     </div>
@@ -190,13 +223,20 @@ export function DashboardNav({ user }: DashboardNavProps) {
 
             {/* Mobile menu button */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(!mobileMenuOpen);
+                setUserMenuOpen(false);
+              }}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="dashboard-mobile-menu"
               className="sm:hidden p-2 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             >
               {mobileMenuOpen ? (
-                <X className="w-6 h-6" />
+                <X className="w-6 h-6" aria-hidden="true" />
               ) : (
-                <Menu className="w-6 h-6" />
+                <Menu className="w-6 h-6" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -205,29 +245,29 @@ export function DashboardNav({ user }: DashboardNavProps) {
 
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-gray-200 dark:border-gray-700">
+        <div id="dashboard-mobile-menu" className="sm:hidden border-t border-gray-200 dark:border-gray-700">
           <div className="px-2 py-3 space-y-1">
             {navItems.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+              const isActive = isActivePath(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium",
-                    isActive
-                      ? "bg-[#EEF2FF] dark:bg-indigo-900/30 text-[#4F46E5] dark:text-indigo-400 font-semibold"
-                      : "text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  )}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn("nav-item flex w-full text-base", isActive && "active")}
                 >
-                  <item.icon className="w-5 h-5" />
+                  <item.icon className="w-5 h-5" aria-hidden="true" />
                   {item.label}
                 </Link>
               );
             })}
+          </div>
+          <div className="flex items-center justify-between px-5 py-3 border-t border-gray-200 dark:border-gray-700">
+            <span className="text-sm text-gray-600 dark:text-gray-400 truncate">
+              Signed in as <span className="font-medium text-gray-900 dark:text-white">{user.username}</span>
+            </span>
+            <span className={planBadgeClass}>{planLabel}</span>
           </div>
         </div>
       )}

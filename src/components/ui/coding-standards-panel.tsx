@@ -8,11 +8,14 @@ import {
   X,
   AlertCircle,
   AlertOctagon,
+  Info,
   Lightbulb,
   ChevronDown,
   ChevronUp,
   Loader2,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { StatusBadge, iconButtonClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui/app-shell";
 
 interface ParsedRule {
   category: string;
@@ -147,187 +150,175 @@ export function CodingStandardsPanel({
   const getSeverityIcon = (severity?: string) => {
     switch (severity) {
       case "critical":
-        return <AlertOctagon className="w-4 h-4 text-red-500" />;
+        return <AlertOctagon className="w-4 h-4 text-[var(--error-text)] shrink-0" aria-label="Critical" />;
       case "warning":
-        return <AlertCircle className="w-4 h-4 text-amber-500" />;
+        return <AlertCircle className="w-4 h-4 text-[var(--warning-text)] shrink-0" aria-label="Warning" />;
       default:
-        return <Lightbulb className="w-4 h-4 text-blue-500" />;
+        return <Lightbulb className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-label="Suggestion" />;
     }
   };
 
+  const statusStyles: Record<PanelStatus["type"], string> = {
+    error: "bg-[var(--error-subtle)] text-[var(--error-text)] border-red-200 dark:border-red-900/60",
+    success: "bg-[var(--success-subtle)] text-[var(--success-text)] border-green-200 dark:border-green-900/60",
+    info: "bg-[var(--primary-subtle)] text-[var(--primary-text)] border-indigo-200 dark:border-indigo-900/60",
+  };
+
+  const detectLabel = isDetecting ? "Scanning..." : "Scan for standards";
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-            Coding Standards
-          </h3>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium text-gray-900 dark:text-white">Coding Standards</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Auto-detected coding standards files from your repository
+            Standards files found in your repository and used in reviews
           </p>
         </div>
-        <button
-          onClick={handleDetect}
-          disabled={isDetecting}
-          className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          {isDetecting ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <RefreshCw className="w-4 h-4" />
-          )}
-          {isDetecting ? "Detecting..." : "Detect Standards"}
-        </button>
+        {standards.length > 0 && (
+          <button
+            type="button"
+            onClick={handleDetect}
+            disabled={isDetecting}
+            className={cn(secondaryButtonClass, "px-3 py-1.5")}
+          >
+            <RefreshCw className={cn("w-4 h-4", isDetecting && "animate-spin")} aria-hidden="true" />
+            {detectLabel}
+          </button>
+        )}
       </div>
 
       {status && (
         <div
-          className={
-            status.type === "error"
-              ? "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
-              : status.type === "success"
-                ? "rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-300"
-                : "rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-300"
-          }
+          role={status.type === "error" ? "alert" : "status"}
+          className={cn("rounded-lg border px-3 py-2 text-sm", statusStyles[status.type])}
         >
           {status.message}
         </div>
       )}
 
       {standards.length === 0 ? (
-        <div className="p-6 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 text-center">
-          <FileCode2 className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-3" />
-          <p className="text-sm font-medium text-gray-900 dark:text-white mb-1">
-            No coding standards detected
-          </p>
+        <div className="p-6 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700 text-center">
+          <FileCode2 className="w-10 h-10 text-gray-400 mx-auto mb-3" aria-hidden="true" />
+          <p className="text-sm font-medium text-gray-900 dark:text-white mb-1">No coding standards detected</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
             Add files like .claude.md, .cursorrules, or agents.md to your repository
           </p>
-          <button
-            onClick={handleDetect}
-            disabled={isDetecting}
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] disabled:opacity-50 transition-colors"
-          >
+          <button type="button" onClick={handleDetect} disabled={isDetecting} className={cn(primaryButtonClass, "px-3 py-1.5")}>
             {isDetecting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             )}
-            {isDetecting ? "Scanning..." : "Scan Repository"}
+            {detectLabel}
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <ul className="space-y-3">
           {standards.map((standard) => {
             const isExpanded = expandedId === standard.id;
             const isToggling = togglingId === standard.id;
+            const label = SOURCE_LABELS[standard.source] || standard.source;
+            const rulesId = `standard-rules-${standard.id}`;
 
             return (
-              <div
+              <li
                 key={standard.id}
                 className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden"
               >
-                <div className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <FileCode2 className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-                        <span className="text-sm font-medium text-gray-900 dark:text-white">
-                          {SOURCE_LABELS[standard.source] || standard.source}
-                        </span>
-                        {standard.enabled ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs rounded-full">
-                            <Check className="w-3 h-3" />
-                            Enabled
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 text-xs rounded-full">
-                            <X className="w-3 h-3" />
-                            Disabled
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                        {standard.filePath}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {standard.rulesCount} rules detected
-                      </p>
+                <div className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <FileCode2 className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
+                      <span className="text-sm font-medium text-gray-900 dark:text-white">{label}</span>
+                      {standard.enabled ? (
+                        <StatusBadge tone="success" icon={Check}>
+                          Enabled
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge tone="neutral" icon={X}>
+                          Disabled
+                        </StatusBadge>
+                      )}
                     </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 font-mono break-all">{standard.filePath}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {standard.rulesCount} {standard.rulesCount === 1 ? "rule" : "rules"} detected
+                    </p>
+                  </div>
 
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(standard.id, standard.enabled)}
+                      disabled={isToggling}
+                      aria-label={`${standard.enabled ? "Disable" : "Enable"} ${label}`}
+                      className={cn(secondaryButtonClass, "px-3 py-1.5 text-xs min-w-[72px]")}
+                    >
+                      {isToggling ? (
+                        <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                      ) : standard.enabled ? (
+                        "Disable"
+                      ) : (
+                        "Enable"
+                      )}
+                    </button>
+                    {standard.parsedRules && standard.parsedRules.length > 0 && (
                       <button
-                        onClick={() => handleToggle(standard.id, standard.enabled)}
-                        disabled={isToggling}
-                        className="px-3 py-1.5 text-xs border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 transition-colors"
-                      >
-                        {isToggling ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        ) : standard.enabled ? (
-                          "Disable"
-                        ) : (
-                          "Enable"
-                        )}
-                      </button>
-                      <button
-                        onClick={() =>
-                          setExpandedId(isExpanded ? null : standard.id)
-                        }
-                        className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                        type="button"
+                        onClick={() => setExpandedId(isExpanded ? null : standard.id)}
+                        aria-expanded={isExpanded}
+                        aria-controls={rulesId}
+                        aria-label={isExpanded ? `Hide rules from ${label}` : `Show rules from ${label}`}
+                        className={iconButtonClass}
                       >
                         {isExpanded ? (
-                          <ChevronUp className="w-4 h-4" />
+                          <ChevronUp className="w-4 h-4" aria-hidden="true" />
                         ) : (
-                          <ChevronDown className="w-4 h-4" />
+                          <ChevronDown className="w-4 h-4" aria-hidden="true" />
                         )}
                       </button>
-                    </div>
+                    )}
                   </div>
                 </div>
 
                 {isExpanded && standard.parsedRules && (
-                  <div className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4">
-                    <h4 className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-3">
-                      Parsed Rules
-                    </h4>
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                  <div
+                    id={rulesId}
+                    className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 p-4"
+                  >
+                    <h4 className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-3">Rules found</h4>
+                    <ul className="space-y-2 max-h-64 overflow-y-auto">
                       {standard.parsedRules.map((rule, idx) => (
-                        <div
+                        <li
                           key={idx}
                           className="text-xs bg-white dark:bg-gray-800 p-2 rounded border border-gray-200 dark:border-gray-700"
                         >
                           <div className="flex items-start gap-2">
                             {getSeverityIcon(rule.severity)}
-                            <div className="flex-1">
-                              <p className="font-medium text-gray-900 dark:text-white mb-1">
-                                {rule.category}
-                              </p>
-                              <p className="text-gray-600 dark:text-gray-400">
-                                {rule.rule}
-                              </p>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-gray-900 dark:text-white mb-1">{rule.category}</p>
+                              <p className="text-gray-600 dark:text-gray-400 break-words">{rule.rule}</p>
                             </div>
                           </div>
-                        </div>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </div>
                 )}
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
-      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-start gap-2">
-        <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-        <div className="flex-1">
-          <p className="text-xs text-blue-800 dark:text-blue-300">
-            <strong>How it works:</strong> Revio automatically scans your repository
-            for coding standards files (.claude.md, .cursorrules, agents.md, etc.) and
-            uses them to enhance PR reviews. Enabled standards will be included in all
-            future reviews.
-          </p>
-        </div>
+      <div className="p-3 bg-[var(--primary-subtle)] border border-indigo-200 dark:border-indigo-900/60 rounded-lg flex items-start gap-2">
+        <Info className="w-4 h-4 text-[var(--primary-text)] flex-shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-xs text-gray-700 dark:text-gray-300">
+          <strong className="text-gray-900 dark:text-white">How it works:</strong> Revio scans your repository for
+          coding standards files (.claude.md, .cursorrules, agents.md and more) after each index. Enabled standards are
+          included in all future reviews.
+        </p>
       </div>
     </div>
   );

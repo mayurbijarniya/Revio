@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Sliders, AlertCircle } from "lucide-react";
+import { ArrowLeft, Sliders } from "lucide-react";
 import { ReviewRulesEditor } from "@/components/ui/review-rules-editor";
 import { LearningPanel } from "@/components/ui/learning-panel";
+import { PageContainer, PageHeader, InlineAlert, StatusBadge, cardClass } from "@/components/ui/app-shell";
+import { cn } from "@/lib/utils";
 import { type ReviewSettings } from "@/types/review";
 
 interface RulesPageProps {
@@ -14,24 +16,37 @@ interface RulesPageProps {
   initialSettings: ReviewSettings;
 }
 
-export function RulesPage({
-  repositoryId,
-  repositoryName,
-  initialSettings,
-}: RulesPageProps) {
+type SaveStatus = { tone: "success" | "error"; message: string } | null;
+
+const HELP_ITEMS = [
+  "Create rules from templates or build your own from scratch",
+  "Set a severity for each rule (critical, warning, suggestion, info)",
+  "Assign a category (bug, security, performance, and more)",
+  "Add a regex pattern to match specific code (optional)",
+  "Turn rules on or off without deleting them",
+  "Choose the minimum severity to report and when to request changes",
+];
+
+export function RulesPage({ repositoryId, repositoryName, initialSettings }: RulesPageProps) {
   const router = useRouter();
-  const [reviewSettings, setReviewSettings] =
-    useState<ReviewSettings>(initialSettings);
+  const [reviewSettings, setReviewSettings] = useState<ReviewSettings>(initialSettings);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>(null);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setReviewSettings(initialSettings);
   }, [initialSettings]);
 
+  useEffect(() => () => {
+    if (clearTimer.current) clearTimeout(clearTimer.current);
+  }, []);
+
+  // Rejects on failure so the editor keeps the unsaved changes in edit mode
   const handleSaveReviewRules = async (settings: ReviewSettings) => {
     setIsUpdating(true);
-    setSaveMessage(null);
+    setSaveStatus(null);
+    if (clearTimer.current) clearTimeout(clearTimer.current);
 
     try {
       const res = await fetch(`/api/repos/${repositoryId}`, {
@@ -41,124 +56,81 @@ export function RulesPage({
       });
 
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error?.message || "Failed to save");
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.error?.message || "Failed to save review rules");
       }
 
       setReviewSettings(settings);
-      setSaveMessage("Review rules saved successfully!");
-
-      // Clear message after 3 seconds
-      setTimeout(() => setSaveMessage(null), 3000);
-
-      // Refresh the page data
+      setSaveStatus({ tone: "success", message: "Review rules saved." });
+      clearTimer.current = setTimeout(() => setSaveStatus(null), 3000);
       router.refresh();
     } catch (error) {
       console.error("Failed to save review rules:", error);
-      setSaveMessage(
-        error instanceof Error ? error.message : "Failed to save review rules"
-      );
+      throw error instanceof Error ? error : new Error("Failed to save review rules");
     } finally {
       setIsUpdating(false);
     }
   };
 
+  const activeRuleCount = reviewSettings.customRules.filter((r) => r.enabled).length;
+
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      {/* Back button */}
+    <PageContainer>
       <Link
         href={`/dashboard/repos/${repositoryId}`}
-        className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 mb-6 transition-colors"
+        className="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-4 transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" />
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to repository
       </Link>
 
-      {/* Save Message */}
-      {saveMessage && (
-        <div
-          className={`mb-6 p-4 rounded-lg flex items-center gap-3 ${saveMessage.includes("success")
-              ? "bg-[#ECFDF5] dark:bg-[#064E3B] border border-[#10B981] dark:border-[#059669]"
-              : "bg-[#FEF2F2] dark:bg-[#7F1D1D] border border-[#FECACA] dark:border-[#991B1B]"
-            }`}
-        >
-          <AlertCircle
-            className={`w-5 h-5 ${saveMessage.includes("success")
-                ? "text-[#10B981]"
-                : "text-[#EF4444]"
-              }`}
-          />
-          <span
-            className={
-              saveMessage.includes("success")
-                ? "text-[#065F46] dark:text-[#A7F3D0]"
-                : "text-[#991B1B] dark:text-[#FECACA]"
-            }
-          >
-            {saveMessage}
-          </span>
+      <PageHeader
+        icon={Sliders}
+        title="Custom Review Rules"
+        description={
+          <>
+            <span className="font-mono text-sm break-all">{repositoryName}</span>
+            <span className="block mt-1">
+              Rules, severity thresholds and focus areas here apply to every pull request review in this repository.
+            </span>
+          </>
+        }
+        actions={
+          reviewSettings.customRules.length > 0 ? (
+            <StatusBadge tone="info">
+              {activeRuleCount} active {activeRuleCount === 1 ? "rule" : "rules"}
+            </StatusBadge>
+          ) : undefined
+        }
+      />
+
+      {saveStatus && (
+        <div className="mb-6">
+          <InlineAlert tone={saveStatus.tone} onDismiss={() => setSaveStatus(null)}>
+            {saveStatus.message}
+          </InlineAlert>
         </div>
       )}
 
-      {/* Header Card */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
-        <div className="flex items-start gap-4">
-          <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-            <Sliders className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              <div>
-                <h1 className="text-2xl font-bold dark:text-white">Custom Review Rules</h1>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  {repositoryName}
-                </p>
-              </div>
-              {reviewSettings.customRules.length > 0 && (
-                <span className="px-3 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-sm rounded-full font-medium">
-                  {reviewSettings.customRules.filter((r) => r.enabled).length} active{" "}
-                  {reviewSettings.customRules.filter((r) => r.enabled).length === 1
-                    ? "rule"
-                    : "rules"}
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">
-              Configure custom review rules, severity thresholds, and focus areas for AI-powered code reviews.
-              These rules will be applied to all pull requests in this repository.
-            </p>
-          </div>
-        </div>
-      </div>
+      <section className={cn(cardClass, "p-5 sm:p-6 mb-6")} aria-labelledby="review-config-heading">
+        <h2 id="review-config-heading" className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+          Review Configuration
+        </h2>
+        <ReviewRulesEditor settings={reviewSettings} onSave={handleSaveReviewRules} isLoading={isUpdating} />
+      </section>
 
-      {/* Rules Editor Card */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
+      <section className={cn(cardClass, "p-5 sm:p-6 mb-6")}>
         <LearningPanel repositoryId={repositoryId} />
-      </div>
+      </section>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
-        <h2 className="text-lg font-semibold mb-4 dark:text-white">Review Configuration</h2>
-        <ReviewRulesEditor
-          settings={reviewSettings}
-          onSave={handleSaveReviewRules}
-          isLoading={isUpdating}
-        />
-      </div>
-
-      {/* Help Card */}
-      <div className="bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border border-indigo-200 dark:border-indigo-800 p-6">
-        <h3 className="font-semibold text-indigo-900 dark:text-indigo-200 mb-3">
-          How Custom Rules Work
-        </h3>
-        <ul className="text-sm text-indigo-800 dark:text-indigo-300 space-y-2">
-          <li>• Create rules using templates or build your own from scratch</li>
-          <li>• Set severity levels (critical, warning, suggestion, info)</li>
-          <li>• Assign categories (bug, security, performance, etc.)</li>
-          <li>• Use regex patterns for code matching (optional)</li>
-          <li>• Enable/disable rules individually without deleting them</li>
-          <li>• Configure minimum severity and blocking thresholds</li>
+      <section className="bg-[var(--primary-subtle)] rounded-lg border border-indigo-200 dark:border-indigo-900/60 p-5 sm:p-6">
+        <h2 className="font-semibold text-gray-900 dark:text-white mb-3">How custom rules work</h2>
+        <ul className="list-disc pl-5 text-sm text-gray-700 dark:text-gray-300 space-y-1.5 marker:text-[var(--primary-text)]">
+          {HELP_ITEMS.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
         </ul>
-      </div>
-    </div>
+      </section>
+    </PageContainer>
   );
 }

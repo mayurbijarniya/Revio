@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
   Settings,
   User,
   CreditCard,
@@ -25,6 +27,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PLAN_LIMITS, type ReviewProvider } from "@/lib/constants";
+import {
+  PageContainer,
+  PageHeader,
+  StatusBadge,
+  cardClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/app-shell";
 import { ApiKeysPanel } from "./api-keys-panel";
 import { ReviewModelCard } from "./review-model-card";
 
@@ -54,10 +64,82 @@ interface SettingsPageProps {
   deepSeekAvailable: boolean;
 }
 
+const TABS = [
+  { id: "account", label: "Account", icon: User },
+  { id: "usage", label: "Usage", icon: BarChart3 },
+  { id: "plan", label: "Plan", icon: CreditCard },
+  { id: "api", label: "API & MCP", icon: Plug },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+function isTabId(value: string | null): value is TabId {
+  return TABS.some((tab) => tab.id === value);
+}
+
+const sectionTitleClass = "text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white";
+
+function formatLimit(limit: number) {
+  return limit === -1 ? "Unlimited" : limit.toLocaleString();
+}
+
+/** Monthly usage row: a bar for capped plans, plain text for unlimited ones */
+function UsageRow({ label, used, limit, barClass }: { label: string; used: number; limit: number; barClass: string }) {
+  const unlimited = limit === -1;
+  const ratio = unlimited ? 0 : Math.min(used / limit, 1);
+  const color = unlimited || ratio < 0.8 ? barClass : ratio < 1 ? "bg-[#F59E0B]" : "bg-[#EF4444]";
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{label}</span>
+        <span className="text-sm text-gray-600 dark:text-gray-400">
+          {used.toLocaleString()} {unlimited ? "used (unlimited)" : `of ${limit.toLocaleString()}`}
+        </span>
+      </div>
+      {!unlimited && (
+        <div
+          className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2"
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={limit}
+          aria-valuenow={Math.min(used, limit)}
+        >
+          <div className={cn("h-2 rounded-full", color)} style={{ width: `${ratio * 100}%` }} />
+        </div>
+      )}
+      {!unlimited && ratio >= 1 && (
+        <p className="text-xs text-[var(--error-text)] mt-1">Monthly limit reached</p>
+      )}
+    </div>
+  );
+}
+
 export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: SettingsPageProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [activeTab, setActiveTab] = useState<"account" | "usage" | "plan" | "api">("account");
+  const tabParam = searchParams.get("tab");
+  const activeTab: TabId = isTabId(tabParam) ? tabParam : "account";
+
+  function selectTab(tab: TabId) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === "account") params.delete("tab");
+    else params.set("tab", tab);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const next = (index + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
+    const nextTab = TABS[next];
+    if (!nextTab) return;
+    selectTab(nextTab.id);
+    document.getElementById(`settings-tab-${nextTab.id}`)?.focus();
+  }
 
   const planLimits = PLAN_LIMITS[user.plan as keyof typeof PLAN_LIMITS] || PLAN_LIMITS.free;
 
@@ -76,55 +158,52 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
     });
   }
 
-  const tabs = [
-    { id: "account", label: "Account", icon: User },
-    { id: "usage", label: "Usage", icon: BarChart3 },
-    { id: "plan", label: "Plan", icon: CreditCard },
-    { id: "api", label: "API & MCP", icon: Plug },
-  ];
-
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold flex items-center gap-3 text-gray-900 dark:text-white">
-          <Settings className="w-7 h-7" />
-          Settings
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">
-          Manage your account settings and preferences
-        </p>
-      </div>
+    <PageContainer width="narrow">
+      <PageHeader icon={Settings} title="Settings" description="Manage your account, usage, plan and API access" />
 
-      {/* Tabs - Pill Style */}
-      <div className="flex flex-wrap gap-2 mb-8">
-        {tabs.map((tab) => {
+      {/* Tabs */}
+      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-2 mb-6 sm:mb-8">
+        {TABS.map((tab, index) => {
           const Icon = tab.icon;
+          const selected = activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
+              id={`settings-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`settings-panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
               className={cn(
-                "flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-xl transition-all",
-                activeTab === tab.id
-                  ? "bg-[#4F46E5] text-white"
-                  : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700"
+                "flex items-center gap-2 px-4 py-2.5 min-h-[40px] text-sm font-medium rounded-lg border transition-colors",
+                selected
+                  ? "bg-[#4F46E5] border-[#4F46E5] text-white"
+                  : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-700"
               )}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-4 h-4" aria-hidden="true" />
               {tab.label}
             </button>
           );
         })}
       </div>
 
+      <div
+        role="tabpanel"
+        id={`settings-panel-${activeTab}`}
+        aria-labelledby={`settings-tab-${activeTab}`}
+      >
       {/* Account Tab */}
       {activeTab === "account" && (
         <div className="space-y-6">
           {/* Profile Card */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <User className="w-5 h-5" />
+          <div className={cn(cardClass, "p-6")}>
+            <h2 className={sectionTitleClass}>
+              <User className="w-5 h-5" aria-hidden="true" />
               Profile
             </h2>
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
@@ -141,60 +220,59 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
                   <User className="w-8 h-8 text-gray-600 dark:text-gray-300" />
                 </div>
               )}
-              <div className="flex-1 space-y-3 w-full">
+              <dl className="flex-1 space-y-3 w-full">
                 <div>
-                  <label className="text-sm text-gray-500 dark:text-gray-400">Username</label>
-                  <div className="font-medium dark:text-gray-100">{user.githubUsername}</div>
+                  <dt className="text-sm text-gray-600 dark:text-gray-400">Username</dt>
+                  <dd className="font-medium text-gray-900 dark:text-gray-100 break-words">{user.githubUsername}</dd>
                 </div>
                 {user.email && (
                   <div>
-                    <label className="text-sm text-gray-500 dark:text-gray-400 flex items-center justify-center sm:justify-start gap-1">
-                      <Mail className="w-3 h-3" />
+                    <dt className="text-sm text-gray-600 dark:text-gray-400 flex items-center justify-center sm:justify-start gap-1">
+                      <Mail className="w-3 h-3" aria-hidden="true" />
                       Email
-                    </label>
-                    <div className="font-medium dark:text-gray-100">{user.email}</div>
+                    </dt>
+                    <dd className="font-medium text-gray-900 dark:text-gray-100 break-all">{user.email}</dd>
                   </div>
                 )}
                 <div>
-                  <label className="text-sm text-gray-500 dark:text-gray-400 flex items-center justify-center sm:justify-start gap-1">
-                    <Calendar className="w-3 h-3" />
+                  <dt className="text-sm text-gray-600 dark:text-gray-400 flex items-center justify-center sm:justify-start gap-1">
+                    <Calendar className="w-3 h-3" aria-hidden="true" />
                     Member since
-                  </label>
-                  <div className="font-medium dark:text-gray-100">{formatDate(user.createdAt)}</div>
+                  </dt>
+                  <dd className="font-medium text-gray-900 dark:text-gray-100">{formatDate(user.createdAt)}</dd>
                 </div>
-              </div>
+              </dl>
             </div>
           </div>
 
           {/* Connected Account */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <Github className="w-5 h-5" />
+          <div className={cn(cardClass, "p-6")}>
+            <h2 className={sectionTitleClass}>
+              <Github className="w-5 h-5" aria-hidden="true" />
               Connected Account
             </h2>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                  <Github className="w-6 h-6 dark:text-gray-300" />
+                  <Github className="w-6 h-6 text-gray-700 dark:text-gray-300" aria-hidden="true" />
                 </div>
                 <div>
-                  <div className="font-medium dark:text-gray-100">GitHub</div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">
+                  <div className="font-medium text-gray-900 dark:text-gray-100">GitHub</div>
+                  <div className="text-sm text-gray-600 dark:text-gray-400">
                     Connected as @{user.githubUsername}
                   </div>
                 </div>
               </div>
-              <span className="flex items-center gap-1 px-2 py-1 bg-[#ECFDF5] dark:bg-green-900/30 text-[#10B981] dark:text-green-400 rounded text-sm w-full sm:w-auto justify-center sm:justify-start">
-                <CheckCircle className="w-4 h-4" />
+              <StatusBadge tone="success" icon={CheckCircle}>
                 Connected
-              </span>
+              </StatusBadge>
             </div>
           </div>
 
           {/* GitHub App Installation */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <Bot className="w-5 h-5" />
+          <div className={cn(cardClass, "p-6")}>
+            <h2 className={sectionTitleClass}>
+              <Bot className="w-5 h-5" aria-hidden="true" />
               Revio Bot
             </h2>
             <div className="space-y-4">
@@ -204,19 +282,20 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
               <div className="flex flex-wrap items-center gap-3">
                 <a
                   href="/api/auth/github?install=true"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] transition-colors"
+                  className={primaryButtonClass}
                 >
-                  <Bot className="w-4 h-4" />
+                  <Bot className="w-4 h-4" aria-hidden="true" />
                   Install / Update Revio Bot
                 </a>
                 <a
                   href="https://github.com/apps/revio-bot/installations/new"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sm"
+                  className={secondaryButtonClass}
                 >
-                  <ExternalLink className="w-4 h-4" />
+                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
                   Manage on GitHub
+                  <span className="sr-only">(opens in a new tab)</span>
                 </a>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -229,16 +308,16 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
           <ReviewModelCard initialProvider={user.reviewProvider} deepSeekAvailable={deepSeekAvailable} />
 
           {/* Security */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <Shield className="w-5 h-5" />
+          <div className={cn(cardClass, "p-6")}>
+            <h2 className={sectionTitleClass}>
+              <Shield className="w-5 h-5" aria-hidden="true" />
               Security
             </h2>
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="font-medium dark:text-gray-100">Sign out</div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">
+                  <div className="font-medium text-gray-900 dark:text-gray-100">Sign out</div>
+                  <div className="text-sm text-gray-600 dark:text-gray-400">
                     Sign out from your account on this device
                   </div>
                 </div>
@@ -247,7 +326,7 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
                   disabled={isLoggingOut}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 disabled:opacity-50"
                 >
-                  {isLoggingOut && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isLoggingOut && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                   Sign out
                 </button>
               </div>
@@ -260,86 +339,41 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
       {activeTab === "usage" && (
         <div className="space-y-6">
           {/* All-time Stats */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <BarChart3 className="w-5 h-5" />
+          <div className={cn(cardClass, "p-6")}>
+            <h2 className={sectionTitleClass}>
+              <BarChart3 className="w-5 h-5" aria-hidden="true" />
               All-time Statistics
             </h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                <div className="text-2xl font-bold dark:text-white">{stats.repositories}</div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">Repositories</div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">{stats.repositories}</div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">Repositories</div>
               </div>
               <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                <div className="text-2xl font-bold dark:text-white">{stats.conversations}</div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">Conversations</div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">{stats.conversations}</div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">Conversations</div>
               </div>
               <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                <div className="text-2xl font-bold dark:text-white">{stats.reviews}</div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">PR Reviews</div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">{stats.reviews}</div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">PR Reviews</div>
               </div>
               <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                <div className="text-2xl font-bold dark:text-white">{stats.messages}</div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">Messages</div>
+                <div className="text-2xl font-bold text-gray-900 dark:text-white">{stats.messages}</div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">Messages</div>
               </div>
             </div>
           </div>
 
           {/* Monthly Usage */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">This Month&apos;s Usage</h2>
+          <div className={cn(cardClass, "p-6")}>
+            <h2 className={sectionTitleClass}>This month</h2>
             <div className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium dark:text-gray-200">PR Reviews</span>
-                  <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {monthlyUsage.reviews} / {planLimits.reviewsPerMonth === -1 ? "Unlimited" : planLimits.reviewsPerMonth}
-                  </span>
-                </div>
-                <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                  <div
-                    className={cn(
-                      "h-2 rounded-full",
-                      planLimits.reviewsPerMonth === -1 || monthlyUsage.reviews < planLimits.reviewsPerMonth * 0.8
-                        ? "bg-[#10B981]"
-                        : monthlyUsage.reviews < planLimits.reviewsPerMonth
-                          ? "bg-[#F59E0B]"
-                          : "bg-[#EF4444]"
-                    )}
-                    style={{
-                      width: planLimits.reviewsPerMonth === -1
-                        ? "10%"
-                        : `${Math.min((monthlyUsage.reviews / planLimits.reviewsPerMonth) * 100, 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium dark:text-gray-200">Chat Messages</span>
-                  <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {monthlyUsage.messages} / {planLimits.messagesPerMonth === -1 ? "Unlimited" : planLimits.messagesPerMonth}
-                  </span>
-                </div>
-                <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                  <div
-                    className={cn(
-                      "h-2 rounded-full",
-                      planLimits.messagesPerMonth === -1 || monthlyUsage.messages < planLimits.messagesPerMonth * 0.8
-                        ? "bg-[#4F46E5]"
-                        : monthlyUsage.messages < planLimits.messagesPerMonth
-                          ? "bg-[#F59E0B]"
-                          : "bg-[#EF4444]"
-                    )}
-                    style={{
-                      width: planLimits.messagesPerMonth === -1
-                        ? "10%"
-                        : `${Math.min((monthlyUsage.messages / planLimits.messagesPerMonth) * 100, 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
+              <UsageRow label="PR reviews" used={monthlyUsage.reviews} limit={planLimits.reviewsPerMonth} barClass="bg-[#10B981]" />
+              <UsageRow label="Chat messages" used={monthlyUsage.messages} limit={planLimits.messagesPerMonth} barClass="bg-[#4F46E5]" />
             </div>
+            <p className="text-xs text-gray-600 dark:text-gray-400 mt-4">
+              PR reviews include reviews requested from Claude Code (MCP). Usage resets on the 1st of each month.
+            </p>
           </div>
         </div>
       )}
@@ -347,85 +381,41 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
       {/* Plan Tab */}
       {activeTab === "plan" && (
         <div className="space-y-6">
-          {/* Current Plan */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <CreditCard className="w-5 h-5" />
-              Current Plan
-            </h2>
-            <div className="flex items-center justify-between">
+          {/* Plan summary (plan changes live on the Billing page) */}
+          <div className={cn(cardClass, "p-6")}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
               <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "px-3 py-1 rounded-full text-sm font-medium",
-                      user.plan === "free"
-                        ? "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
-                        : user.plan === "pro"
-                          ? "bg-[#EEF2FF] dark:bg-indigo-900/30 text-[#4F46E5] dark:text-indigo-400"
-                          : "bg-[#EEF2FF] dark:bg-indigo-900/30 text-[#4F46E5] dark:text-indigo-400"
-                    )}
-                  >
-                    {user.plan.toUpperCase()}
-                  </span>
-                  {user.plan === "free" && (
-                    <span className="text-sm text-gray-500 dark:text-gray-400">Limited features</span>
-                  )}
+                <h2 className="text-lg font-semibold flex items-center gap-2 text-gray-900 dark:text-white">
+                  <CreditCard className="w-5 h-5" aria-hidden="true" />
+                  Current plan
+                </h2>
+                <div className="flex items-center gap-2 mt-2">
+                  <StatusBadge tone={user.plan === "free" ? "neutral" : "info"} className="text-sm px-3">
+                    {user.plan.charAt(0).toUpperCase() + user.plan.slice(1)}
+                  </StatusBadge>
                 </div>
               </div>
+              <Link href="/dashboard/billing" className={secondaryButtonClass}>
+                Manage plan
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
             </div>
-          </div>
-
-          {/* Plan Limits */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-              <CreditCard className="w-5 h-5" />
-              Plan Limits
-            </h2>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-100 dark:border-gray-600">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 bg-[#EEF2FF] dark:bg-[#4F46E5]/30 rounded-lg flex items-center justify-center">
-                    <FolderGit2 className="w-4 h-4 text-[#4F46E5] dark:text-[#4F46E5]" />
-                  </div>
+            <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: "Repositories", value: formatLimit(planLimits.repos), icon: FolderGit2 },
+                { label: "PR reviews / month", value: formatLimit(planLimits.reviewsPerMonth), icon: GitPullRequest },
+                { label: "Messages / month", value: formatLimit(planLimits.messagesPerMonth), icon: MessageSquare },
+                { label: "Context chunks", value: planLimits.contextChunks.toLocaleString(), icon: FileCode },
+              ].map(({ label, value, icon: Icon }) => (
+                <div key={label} className="p-3 sm:p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-100 dark:border-gray-700">
+                  <dt className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1">
+                    <Icon className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
+                    {label}
+                  </dt>
+                  <dd className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">{value}</dd>
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Repositories</div>
-                <div className="text-2xl font-bold dark:text-white">
-                  {planLimits.repos === -1 ? "∞" : planLimits.repos}
-                </div>
-              </div>
-              <div className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-100 dark:border-gray-600">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 bg-[#ECFDF5] dark:bg-[#10B981]/30 rounded-lg flex items-center justify-center">
-                    <GitPullRequest className="w-4 h-4 text-[#10B981] dark:text-[#10B981]" />
-                  </div>
-                </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">PR Reviews / mo</div>
-                <div className="text-2xl font-bold dark:text-white">
-                  {planLimits.reviewsPerMonth === -1 ? "∞" : planLimits.reviewsPerMonth}
-                </div>
-              </div>
-              <div className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-100 dark:border-gray-600">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 bg-[#EEF2FF] dark:bg-[#4F46E5]/30 rounded-lg flex items-center justify-center">
-                    <MessageSquare className="w-4 h-4 text-[#4F46E5] dark:text-[#4F46E5]" />
-                  </div>
-                </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Messages / mo</div>
-                <div className="text-2xl font-bold dark:text-white">
-                  {planLimits.messagesPerMonth === -1 ? "∞" : planLimits.messagesPerMonth}
-                </div>
-              </div>
-              <div className="p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-100 dark:border-gray-600">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 bg-[#FFFBEB] dark:bg-[#F59E0B]/30 rounded-lg flex items-center justify-center">
-                    <FileCode className="w-4 h-4 text-[#F59E0B] dark:text-[#F59E0B]" />
-                  </div>
-                </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Context chunks</div>
-                <div className="text-2xl font-bold dark:text-white">{planLimits.contextChunks}</div>
-              </div>
-            </div>
+              ))}
+            </dl>
           </div>
 
           {/* Upgrade CTA */}
@@ -433,16 +423,19 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
             <div className="bg-[#4F46E5] rounded-lg p-6 text-white">
               <div className="flex flex-col sm:flex-row items-start gap-4">
                 <div className="p-3 bg-white/20 rounded-lg">
-                  <Zap className="w-6 h-6" />
+                  <Zap className="w-6 h-6" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold">Upgrade to Pro</h3>
+                  <h3 className="text-lg font-semibold">Upgrade your plan</h3>
                   <p className="text-white/80 mt-1">
-                    Get unlimited PR reviews, more messages, and priority support.
+                    Pro: 200 reviews and 500 chat messages a month, 10 repositories. Team: unlimited reviews, chat and repositories.
                   </p>
-                  <button className="mt-4 px-4 py-2 bg-white text-[#4F46E5] rounded-lg font-medium hover:bg-gray-100 w-full sm:w-auto">
-                    Upgrade Now
-                  </button>
+                  <Link
+                    href="/dashboard/billing"
+                    className="mt-4 inline-block text-center px-4 py-2 bg-white text-[#4F46E5] rounded-lg font-medium hover:bg-white/90 w-full sm:w-auto"
+                  >
+                    See plans
+                  </Link>
                 </div>
               </div>
             </div>
@@ -452,6 +445,7 @@ export function SettingsPage({ user, stats, monthlyUsage, deepSeekAvailable }: S
 
       {/* API & MCP Tab */}
       {activeTab === "api" && <ApiKeysPanel />}
-    </div>
+      </div>
+    </PageContainer>
   );
 }
