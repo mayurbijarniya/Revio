@@ -3,6 +3,11 @@
 import type { BlastRadiusData, BlastRadiusRiskLevel } from "@/types/blast-radius";
 import { cn } from "@/lib/utils";
 import { MermaidDiagram } from "./mermaid-diagram";
+import { cardClass } from "./app-shell";
+
+function riskLabel(risk: BlastRadiusRiskLevel) {
+  return risk.charAt(0).toUpperCase() + risk.slice(1);
+}
 
 function getRiskStyles(risk: BlastRadiusRiskLevel) {
   switch (risk) {
@@ -41,7 +46,7 @@ function formatFunctionLabel(fn: { name: string; file: string; line: number | nu
 
 function EmptySample() {
   return (
-    <li className="text-gray-400 dark:text-gray-500">
+    <li className="text-gray-500 dark:text-gray-400">
       None detected
     </li>
   );
@@ -51,21 +56,21 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
   const styles = getRiskStyles(blastRadius.riskLevel);
 
   return (
-    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-6">
-      <div className="flex items-center justify-between gap-4 mb-4">
-        <div>
+    <div className={cn(cardClass, "p-4 sm:p-6 mb-6")}>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+        <div className="min-w-0">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             Blast Radius
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
             Downstream code that depends on the changed functions
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className={cn("px-2 py-1 rounded text-xs font-medium", styles.badge)}>
-            {blastRadius.riskLevel.toUpperCase()} IMPACT
+            {riskLabel(blastRadius.riskLevel)} impact
           </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-600 dark:text-gray-400">
             {blastRadius.totalImpactRadius} downstream
           </span>
         </div>
@@ -73,7 +78,7 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="flex flex-col items-center justify-center">
-          <div className="relative w-64 h-64">
+          <div className="relative w-56 h-56 sm:w-64 sm:h-64" aria-hidden="true">
             <div className={cn("absolute inset-0 rounded-full border-2", styles.ring)} />
             <div className={cn("absolute inset-6 rounded-full border-2", styles.ring)} />
             <div className={cn("absolute inset-12 rounded-full border-2", styles.ring)} />
@@ -133,7 +138,7 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
             <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
               <ul className="space-y-1 text-xs text-gray-700 dark:text-gray-200">
                 {blastRadius.changedFiles.slice(0, 10).map((f) => (
-                  <li key={f} className="font-mono truncate" title={f}>
+                  <li key={f} className="font-mono break-all" title={f}>
                     {f}
                   </li>
                 ))}
@@ -152,7 +157,7 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
               <ul className="space-y-1 text-xs text-gray-700 dark:text-gray-200">
                 {blastRadius.directlyAffectedFiles.sample.length === 0 && <EmptySample />}
                 {blastRadius.directlyAffectedFiles.sample.slice(0, 10).map((f) => (
-                  <li key={f} className="font-mono truncate" title={f}>
+                  <li key={f} className="font-mono break-all" title={f}>
                     {f}
                   </li>
                 ))}
@@ -175,7 +180,7 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
                 {blastRadius.indirectCallers.sample.slice(0, 8).map((fn) => (
                   <li
                     key={fn.id}
-                    className="font-mono truncate"
+                    className="font-mono break-all"
                     title={formatFunctionLabel(fn)}
                   >
                     {formatFunctionLabel(fn)}
@@ -200,7 +205,7 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
                 {blastRadius.affectedEntryPoints.sample.slice(0, 8).map((fn) => (
                   <li
                     key={fn.id}
-                    className="font-mono truncate"
+                    className="font-mono break-all"
                     title={formatFunctionLabel(fn)}
                   >
                     {formatFunctionLabel(fn)}
@@ -220,7 +225,7 @@ export function BlastRadiusPanel({ blastRadius }: { blastRadius: BlastRadiusData
       <div className="mt-6">
         <div className="flex items-center justify-between gap-4 mb-2">
           <div className="text-sm font-medium text-gray-900 dark:text-white">
-            Impact Diagram
+            Impact diagram
           </div>
         </div>
         <MermaidDiagram chart={blastRadius.mermaid} />

@@ -1,8 +1,19 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { FolderGit2, MessageSquare, GitPullRequest, ArrowRight } from "lucide-react";
+import { FolderGit2, MessageSquare, GitPullRequest, ArrowRight, LayoutDashboard } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
+import { cn, formatRelativeTime } from "@/lib/utils";
+import {
+  PageContainer,
+  PageHeader,
+  EmptyState,
+  StatusBadge,
+  cardClass,
+  primaryButtonClass,
+  reviewStatus,
+  verdictLabel,
+} from "@/components/ui/app-shell";
 
 interface RecentReview {
   id: string;
@@ -10,6 +21,8 @@ interface RecentReview {
   prTitle: string | null;
   prUrl: string | null;
   status: string;
+  recommendation: string | null;
+  createdAt: Date;
   repository: {
     fullName: string;
   };
@@ -50,124 +63,124 @@ export default async function DashboardPage() {
     where: {
       repository: { userId: session.userId },
     },
-    include: {
+    select: {
+      id: true,
+      prNumber: true,
+      prTitle: true,
+      prUrl: true,
+      status: true,
+      recommendation: true,
+      createdAt: true,
       repository: {
         select: { fullName: true },
       },
     },
     orderBy: { createdAt: "desc" },
-    take: 20,
+    take: 8,
   });
 
+  const stats = [
+    { href: "/dashboard/repos", label: "Repositories", value: repoCount, icon: FolderGit2 },
+    { href: "/dashboard/chat", label: "Conversations", value: conversationCount, icon: MessageSquare },
+    { href: "/dashboard/reviews", label: "PR Reviews", value: reviewCount, icon: GitPullRequest },
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Welcome */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Welcome back, {user.githubUsername}</h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">
-          Here&apos;s what&apos;s happening with your repositories
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        icon={LayoutDashboard}
+        title={`Welcome back, ${user.githubUsername}`}
+        description="Here's what's happening with your repositories"
+      />
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Link
-          href="/dashboard/repos"
-          className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 hover:border-[#4F46E5] hover:shadow-md transition-all duration-300"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-[#4F46E5] rounded-xl flex items-center justify-center shadow-sm">
-              <FolderGit2 className="w-6 h-6 text-white" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-8">
+        {stats.map((stat) => (
+          <Link
+            key={stat.href}
+            href={stat.href}
+            className={cn(
+              cardClass,
+              "group p-5 sm:p-6 hover:border-[#4F46E5] dark:hover:border-indigo-500 hover:shadow-md transition-all"
+            )}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-11 h-11 rounded-lg bg-[var(--primary-subtle)] flex items-center justify-center">
+                <stat.icon className="w-5 h-5 text-[var(--primary-text)]" aria-hidden="true" />
+              </div>
+              <ArrowRight
+                className="w-5 h-5 text-gray-400 group-hover:text-[var(--primary-text)] transition-colors"
+                aria-hidden="true"
+              />
             </div>
-            <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-[#4F46E5] transition-colors" />
-          </div>
-          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Repositories</h2>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white">{repoCount}</p>
-        </Link>
-
-        <Link
-          href="/dashboard/chat"
-          className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 hover:border-[#14B8A6] hover:shadow-md transition-all duration-300"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-[#14B8A6] rounded-xl flex items-center justify-center shadow-sm">
-              <MessageSquare className="w-6 h-6 text-white" />
-            </div>
-            <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-[#14B8A6] transition-colors" />
-          </div>
-          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Conversations</h2>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white">{conversationCount}</p>
-        </Link>
-
-        <Link
-          href="/dashboard/reviews"
-          className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 hover:border-[#10B981] hover:shadow-md transition-all duration-300"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-[#10B981] rounded-xl flex items-center justify-center shadow-sm">
-              <GitPullRequest className="w-6 h-6 text-white" />
-            </div>
-            <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-[#10B981] transition-colors" />
-          </div>
-          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">PR Reviews</h2>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white">{reviewCount}</p>
-        </Link>
+            <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{stat.label}</h2>
+            <p className="text-3xl font-bold text-gray-900 dark:text-white">{stat.value}</p>
+          </Link>
+        ))}
       </div>
 
       {/* Recent Activity */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col h-[500px]">
-        <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Recent PR Reviews</h2>
+      <section className={cn(cardClass, "overflow-hidden")} aria-labelledby="recent-reviews-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 id="recent-reviews-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+            Recent PR Reviews
+          </h2>
+          {recentReviews.length > 0 && (
+            <Link
+              href="/dashboard/reviews"
+              className="inline-flex items-center gap-1 text-sm font-medium text-[var(--primary-text)] hover:underline"
+            >
+              View all reviews
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          )}
         </div>
 
         {recentReviews.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
-            <div className="w-20 h-20 mb-6 bg-[#ECFDF5] dark:bg-[#064E3B] rounded-2xl flex items-center justify-center">
-              <GitPullRequest className="w-10 h-10 text-[#10B981]" />
-            </div>
-            <h3 className="text-xl font-semibold mb-3">No PR reviews yet</h3>
-            <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto mb-8">
-              Connect a repository and enable auto-review to automatically analyze pull requests and get AI-powered feedback.
-            </p>
-            <Link
-              href="/dashboard/repos"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#4F46E5] text-white rounded-xl hover:bg-[#4338CA] transition-colors font-medium"
-            >
-              <FolderGit2 className="w-5 h-5" />
-              Connect Repository
-            </Link>
-          </div>
-        ) : (
-          <div className="flex-1 overflow-y-auto p-6 space-y-3">
-            {recentReviews.map((review) => (
-              <Link
-                key={review.id}
-                href={`/dashboard/reviews/${review.id}`}
-                className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border border-gray-100 dark:border-gray-700/50"
-              >
-                <div className="min-w-0 pr-4">
-                  <div className="font-medium text-gray-900 dark:text-gray-100">
-                    {review.repository.fullName} <span className="text-gray-500">#{review.prNumber}</span>
-                  </div>
-                  <div className="text-sm text-gray-500 truncate mt-0.5">
-                    {review.prTitle || "No title"}
-                  </div>
-                </div>
-                <span
-                  className={`px-2 py-1 text-xs font-medium rounded flex-shrink-0 ${review.status === "completed"
-                    ? "bg-[#ECFDF5] dark:bg-green-900/30 text-[#10B981] dark:text-green-400"
-                    : review.status === "failed"
-                      ? "bg-[#FEF2F2] dark:bg-red-900/30 text-[#EF4444] dark:text-red-400"
-                      : "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
-                    }`}
-                >
-                  {review.status}
-                </span>
+          <EmptyState
+            icon={GitPullRequest}
+            title="No PR reviews yet"
+            description="Connect a repository and enable auto-review to automatically analyze pull requests and get AI-powered feedback."
+            action={
+              <Link href="/dashboard/repos" className={primaryButtonClass}>
+                <FolderGit2 className="w-4 h-4" aria-hidden="true" />
+                Connect Repository
               </Link>
-            ))}
-          </div>
+            }
+          />
+        ) : (
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+            {recentReviews.map((review) => {
+              const status =
+                review.status === "completed" && review.recommendation
+                  ? verdictLabel(review.recommendation)
+                  : reviewStatus(review.status);
+              return (
+                <li key={review.id}>
+                  <Link
+                    href={`/dashboard/reviews/${review.id}`}
+                    className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1 min-w-0 font-medium text-gray-900 dark:text-gray-100">
+                        <span className="truncate">{review.repository.fullName}</span>
+                        <span className="shrink-0 text-gray-500 dark:text-gray-400">#{review.prNumber}</span>
+                      </div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                        {review.prTitle || "No title"}
+                        <span className="hidden sm:inline"> · {formatRelativeTime(review.createdAt)}</span>
+                      </div>
+                    </div>
+                    <StatusBadge tone={status.tone} className="shrink-0">
+                      {status.label}
+                    </StatusBadge>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
-    </div>
+      </section>
+    </PageContainer>
   );
 }

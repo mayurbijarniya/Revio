@@ -15,6 +15,37 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IssueCategories } from "@/types/review";
+import {
+  ErrorState,
+  InlineAlert,
+  LoadingState,
+  StatusBadge,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/app-shell";
+
+const SOURCE_LABELS: Record<string, string> = {
+  auto_adoption: "Learned: this kind of suggestion is rarely acted on",
+  auto_feedback: "Learned from thumbs-down feedback on reviews",
+  bot_ignore: "Added from an @revio-bot ignore comment",
+  manual: "Added manually",
+};
+
+function humanize(value: string | undefined) {
+  if (!value) return "";
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function suppressionLabel(s: SuppressedPattern) {
+  if (s.type === "category") return `All ${humanize(s.category).toLowerCase()} issues`;
+  if (s.type === "issueType") return `Issue type: ${humanize(s.issueType)}`;
+  return `Issues mentioning "${s.pattern}"`;
+}
+
+const fieldClass =
+  "w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]";
+const subCardClass = "bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg";
 
 type SuppressedPattern = {
   id: string;
@@ -247,308 +278,326 @@ export function LearningPanel({ repositoryId }: { repositoryId: string }) {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-      </div>
-    );
+  if (loading && !state) {
+    return <LoadingState label="Loading learning data…" className="py-8" />;
   }
 
   if (!state) {
     return (
-      <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">
-        {error || "Failed to load learning state."}
-      </div>
+      <ErrorState
+        title="Couldn't load learning data"
+        message={error || "Failed to load learning state."}
+        onRetry={() => void fetchState()}
+        className="py-8"
+      />
     );
   }
 
-  const repoSuppressions =
-    state.repoLearning.suppressedPatterns?.filter((p) => p.enabled !== false) ?? [];
+  // Show disabled suppressions too (muted) so they can be turned back on
+  const repoSuppressions = state.repoLearning.suppressedPatterns ?? [];
+  const activeSuppressionCount = repoSuppressions.filter((p) => p.enabled !== false).length;
+  const hasEffective =
+    state.effective.suppressedCategories.length > 0 ||
+    state.effective.suppressedIssueTypes.length > 0 ||
+    state.effective.suppressedText.length > 0;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-            Learning & Memory
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Learns which categories/issues your team ignores and suggests custom rules from human PR comments.
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Learning & Memory</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Revio learns which kinds of issues your team ignores and suggests rules from comments people leave on pull
+            requests.
           </p>
         </div>
         <button
+          type="button"
           onClick={triggerRefresh}
           disabled={refreshing}
-          className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className={cn(secondaryButtonClass, "px-3 py-1.5 shrink-0")}
         >
-          {refreshing ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <RefreshCw className="w-4 h-4" />
-          )}
-          Refresh
+          <RefreshCw className={cn("w-4 h-4", (refreshing || loading) && "animate-spin")} aria-hidden="true" />
+          {refreshing ? "Analyzing…" : "Analyze recent PRs"}
         </button>
       </div>
 
-      {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-xs text-red-700 dark:text-red-300">
-          {error}
-        </div>
-      )}
+      {error && <InlineAlert onDismiss={() => setError(null)}>{error}</InlineAlert>}
 
       {/* Effective summary */}
-      <div className="p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg">
-        <div className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Effective suppression (applies to new reviews)
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {state.effective.suppressedCategories.length === 0 &&
-            state.effective.suppressedIssueTypes.length === 0 &&
-            state.effective.suppressedText.length === 0 && (
-              <span className="text-xs text-gray-500 dark:text-gray-400">No learned suppressions yet.</span>
-            )}
-          {state.effective.suppressedCategories.map((c) => (
-            <span
-              key={c}
-              className="text-xs px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-            >
-              category:{c}
-            </span>
-          ))}
-          {state.effective.suppressedText.slice(0, 6).map((p) => (
-            <span
-              key={p}
-              className="text-xs px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-            >
-              text:{p}
-            </span>
-          ))}
-        </div>
+      <div className="p-4 bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg">
+        <h3 className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Hidden from new reviews</h3>
+        {!hasEffective ? (
+          <p className="text-xs text-gray-500 dark:text-gray-400">Nothing is hidden yet.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {state.effective.suppressedCategories.map((c) => (
+              <li key={`c-${c}`}>
+                <StatusBadge tone="neutral">{humanize(c)} issues</StatusBadge>
+              </li>
+            ))}
+            {state.effective.suppressedIssueTypes.slice(0, 6).map((t) => (
+              <li key={`i-${t}`}>
+                <StatusBadge tone="neutral">{humanize(t)}</StatusBadge>
+              </li>
+            ))}
+            {state.effective.suppressedText.slice(0, 6).map((p) => (
+              <li key={`t-${p}`}>
+                <StatusBadge tone="neutral" className="whitespace-normal break-all">
+                  Mentions &quot;{p}&quot;
+                </StatusBadge>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          Security issues and critical bugs are always reported.
+        </p>
       </div>
 
       {/* Manual suppressions */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-          <div className="text-sm font-medium text-gray-900 dark:text-white mb-3">
-            Suppress a Category
-          </div>
+        <div className={cn(subCardClass, "p-4")}>
+          <label htmlFor={`suppress-category-${repositoryId}`} className="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+            Hide a category
+          </label>
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <select
+                id={`suppress-category-${repositoryId}`}
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as (typeof IssueCategories)[number])}
-                className="w-full appearance-none px-3 py-2 pr-9 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5]"
+                className={cn(fieldClass, "appearance-none pr-9")}
               >
                 {IssueCategories.map((c) => (
                   <option key={c} value={c}>
-                    {c.replace("_", " ")}
+                    {humanize(c)}
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400"
+                aria-hidden="true"
+              />
             </div>
             <button
+              type="button"
               onClick={addCategorySuppression}
               disabled={savingId === "add_category"}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm bg-gray-900 dark:bg-gray-700 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
+              className={cn(primaryButtonClass, "px-3")}
             >
               {savingId === "add_category" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4" aria-hidden="true" />
               )}
               Add
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Applies to future reviews unless a real bug/security risk is detected.
+            Applies to future reviews unless a real bug or security risk is found.
           </p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-          <div className="text-sm font-medium text-gray-900 dark:text-white mb-3">
-            Suppress a Text Pattern
-          </div>
+        <div className={cn(subCardClass, "p-4")}>
+          <label htmlFor={`suppress-text-${repositoryId}`} className="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+            Hide issues mentioning a phrase
+          </label>
           <div className="flex items-center gap-2">
             <input
+              id={`suppress-text-${repositoryId}`}
               value={newPattern}
               onChange={(e) => setNewPattern(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void addTextSuppression();
+                }
+              }}
               placeholder='e.g. "naming nitpick"'
-              className="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+              className={cn(fieldClass, "flex-1 min-w-0")}
             />
             <button
+              type="button"
               onClick={addTextSuppression}
               disabled={savingId === "add_text" || !newPattern.trim()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm bg-gray-900 dark:bg-gray-700 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
+              className={cn(primaryButtonClass, "px-3")}
             >
               {savingId === "add_text" ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4" aria-hidden="true" />
               )}
               Add
             </button>
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Matches titles/descriptions (substring) and suppresses similar issues.
+            Hides issues whose title or description contains this text.
           </p>
         </div>
       </div>
 
       {/* Suppression list */}
-      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-              Active Suppressions (Repo)
-            </h4>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {repoSuppressions.length} active
-            </span>
-          </div>
+      <section className={cn(subCardClass, "overflow-hidden")} aria-labelledby={`suppressions-${repositoryId}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+          <h3 id={`suppressions-${repositoryId}`} className="text-sm font-medium text-gray-900 dark:text-white">
+            Hidden for this repository
+          </h3>
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            {activeSuppressionCount} on
+            {repoSuppressions.length > activeSuppressionCount &&
+              ` · ${repoSuppressions.length - activeSuppressionCount} off`}
+          </span>
         </div>
         {repoSuppressions.length === 0 ? (
-          <div className="p-4 text-sm text-gray-500 dark:text-gray-400">No suppressions yet.</div>
+          <p className="p-4 text-sm text-gray-500 dark:text-gray-400">Nothing hidden yet.</p>
         ) : (
-          <div className="divide-y divide-gray-200 dark:divide-gray-700">
+          <ul className="divide-y divide-gray-200 dark:divide-gray-700">
             {repoSuppressions.map((s) => {
-              const label =
-                s.type === "category"
-                  ? `category:${s.category}`
-                  : s.type === "issueType"
-                    ? `issue:${s.issueType}`
-                    : `text:${s.pattern}`;
               const isEnabled = s.enabled !== false;
+              const sourceLabel = s.source ? SOURCE_LABELS[s.source] ?? humanize(s.source) : null;
               return (
-                <div key={s.id} className="p-4 flex items-start justify-between gap-4">
+                <li
+                  key={s.id}
+                  className={cn(
+                    "p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3",
+                    !isEnabled && "bg-gray-50 dark:bg-gray-900/40"
+                  )}
+                >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-gray-900 dark:text-white break-all">
-                      {label}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          "text-sm font-medium break-all",
+                          isEnabled ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400 line-through"
+                        )}
+                      >
+                        {suppressionLabel(s)}
+                      </span>
+                      {!isEnabled && <StatusBadge tone="neutral">Off</StatusBadge>}
                     </div>
-                    {s.reason && (
-                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {s.reason}
-                      </div>
-                    )}
-                    <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                      {s.source ? `source: ${s.source}` : "source: unknown"}
-                    </div>
+                    {s.reason && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{s.reason}</p>}
+                    {sourceLabel && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{sourceLabel}</p>}
                   </div>
                   <button
+                    type="button"
                     onClick={() => toggleSuppression(s.id, !isEnabled)}
                     disabled={savingId === s.id}
-                    className={cn(
-                      "inline-flex items-center gap-2 px-3 py-1.5 text-xs rounded-lg border transition-colors",
-                      isEnabled
-                        ? "border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                        : "border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700",
-                      savingId === s.id && "opacity-50 cursor-not-allowed"
-                    )}
+                    aria-label={`${isEnabled ? "Show again" : "Hide again"}: ${suppressionLabel(s)}`}
+                    className={cn(secondaryButtonClass, "px-3 py-1.5 text-xs self-start shrink-0")}
                   >
                     {savingId === s.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                     ) : isEnabled ? (
-                      <EyeOff className="w-3.5 h-3.5" />
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : (
-                      <Eye className="w-3.5 h-3.5" />
+                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    {isEnabled ? "Disable" : "Enable"}
+                    {isEnabled ? "Show again" : "Hide again"}
                   </button>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
 
       {/* Suggestions */}
-      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-              Suggested Custom Rules
-            </h4>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {repoSuggestions.length} repo / {orgSuggestions.length} org
-            </span>
-          </div>
+      <section className={cn(subCardClass, "overflow-hidden")} aria-labelledby={`suggestions-${repositoryId}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+          <h3 id={`suggestions-${repositoryId}`} className="text-sm font-medium text-gray-900 dark:text-white">
+            Suggested rules
+          </h3>
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            {repoSuggestions.length} for this repository
+            {orgSuggestions.length > 0 && ` · ${orgSuggestions.length} from your organization`}
+          </span>
         </div>
 
         {repoSuggestions.length === 0 && orgSuggestions.length === 0 ? (
-          <div className="p-4 text-sm text-gray-500 dark:text-gray-400">
-            No suggestions yet. Click Refresh to analyze recent human PR comments.
-          </div>
+          <p className="p-4 text-sm text-gray-500 dark:text-gray-400">
+            No suggestions yet. Use &quot;Analyze recent PRs&quot; to look for patterns in comments people left on
+            pull requests.
+          </p>
         ) : (
           <div className="divide-y divide-gray-200 dark:divide-gray-700">
-            {repoSuggestions.map((s) => (
-              <div key={s.id} className="p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-amber-500" />
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">
-                        {s.rule.name}
+            {repoSuggestions.length > 0 && (
+              <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+                {repoSuggestions.map((s) => (
+                  <li key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-[var(--warning-text)] shrink-0" aria-hidden="true" />
+                        <span className="text-sm font-medium text-gray-900 dark:text-white break-words">
+                          {s.rule.name}
+                        </span>
+                        <StatusBadge tone="neutral">
+                          {humanize(s.rule.severity)} · {humanize(s.rule.category)}
+                        </StatusBadge>
+                        {typeof s.frequency === "number" && (
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            Seen {s.frequency} {s.frequency === 1 ? "time" : "times"}
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-                        {s.rule.severity}/{s.rule.category}
-                      </span>
-                      {typeof s.frequency === "number" && (
-                        <span className="text-xs text-gray-400 dark:text-gray-500">freq: {s.frequency}</span>
+                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{s.rule.message}</p>
+                      {s.rule.pattern && (
+                        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 break-all">
+                          Matches code: <code className="font-mono">{s.rule.pattern}</code>
+                        </p>
                       )}
                     </div>
-                    <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      {s.rule.message}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => dismissSuggestion(s.id)}
+                        disabled={savingId === s.id}
+                        aria-label={`Dismiss suggested rule ${s.rule.name}`}
+                        className={cn(secondaryButtonClass, "px-3 py-1.5 text-xs flex-1 sm:flex-none")}
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        Dismiss
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => acceptSuggestion(s.id)}
+                        disabled={savingId === s.id}
+                        aria-label={`Adopt suggested rule ${s.rule.name}`}
+                        className={cn(primaryButtonClass, "px-3 py-1.5 text-xs flex-1 sm:flex-none")}
+                      >
+                        {savingId === s.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        Adopt
+                      </button>
                     </div>
-                    {s.rule.pattern && (
-                      <div className="mt-2 text-xs font-mono text-gray-500 dark:text-gray-400 break-all">
-                        pattern: {s.rule.pattern}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      onClick={() => dismissSuggestion(s.id)}
-                      disabled={savingId === s.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      Dismiss
-                    </button>
-                    <button
-                      onClick={() => acceptSuggestion(s.id)}
-                      disabled={savingId === s.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-[#10B981] text-white rounded-lg hover:bg-[#059669] disabled:opacity-50"
-                    >
-                      {savingId === s.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Check className="w-3.5 h-3.5" />
-                      )}
-                      Adopt
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {orgSuggestions.length > 0 && (
-              <div className="p-4 bg-gray-50 dark:bg-gray-900">
-                <div className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Organization-level suggestions (read-only)
-                </div>
-                <div className="space-y-2">
+              <div className="p-4 bg-gray-50 dark:bg-gray-900/50">
+                <h4 className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Suggested for your organization (view only)
+                </h4>
+                <ul className="list-disc pl-5 space-y-1 text-xs text-gray-600 dark:text-gray-300">
                   {orgSuggestions.slice(0, 5).map((s) => (
-                    <div key={s.id} className="text-xs text-gray-600 dark:text-gray-300">
-                      • {s.rule.name} ({s.rule.severity}/{s.rule.category})
-                    </div>
+                    <li key={s.id}>
+                      {s.rule.name}{" "}
+                      <span className="text-gray-500 dark:text-gray-400">
+                        ({humanize(s.rule.severity)} · {humanize(s.rule.category)})
+                      </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

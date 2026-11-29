@@ -236,20 +236,19 @@ function CodeBlock({ code, language }: CodeBlockProps) {
         </div>
 
         <button
+          type="button"
           onClick={copyToClipboard}
-          className="relative p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          title={copied ? "Copied!" : "Copy code"}
+          className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-200 transition-colors"
+          title={copied ? "Copied" : "Copy code"}
           aria-label={copied ? "Copied to clipboard" : "Copy code to clipboard"}
         >
-          {copied && (
-            <span className="absolute -left-12 top-1/2 -translate-y-1/2 text-xs text-gray-400">
-              Copied
-            </span>
-          )}
           {copied ? (
-            <Check className="w-4 h-4 text-green-500" />
+            <>
+              <Check className="w-4 h-4 text-[var(--success-text)]" aria-hidden="true" />
+              <span className="text-[var(--success-text)]" aria-live="polite">Copied</span>
+            </>
           ) : (
-            <CopyIcon className="w-4 h-4 text-gray-400" />
+            <CopyIcon className="w-4 h-4" aria-hidden="true" />
           )}
         </button>
       </div>
@@ -343,6 +342,31 @@ export function MarkdownRenderer({ content, className, isStreaming = false }: Ma
           },
           hr({ }) {
             return <hr className="my-6 border-t border-gray-200 dark:border-gray-700" />;
+          },
+          // GFM tables: scroll sideways inside their own box instead of widening the message
+          table({ children }) {
+            return (
+              <div className="my-4 max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                <table className="!my-0 !table min-w-full text-sm text-left">{children}</table>
+              </div>
+            );
+          },
+          thead({ children }) {
+            return <thead className="bg-gray-50 dark:bg-gray-800">{children}</thead>;
+          },
+          th({ children, style }) {
+            return (
+              <th style={style} scope="col" className="font-semibold text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                {children}
+              </th>
+            );
+          },
+          td({ children, style }) {
+            return (
+              <td style={style} className="align-top text-gray-800 dark:text-gray-300">
+                {children}
+              </td>
+            );
           },
           a({ href, children }) {
             return (

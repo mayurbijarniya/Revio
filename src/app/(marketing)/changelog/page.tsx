@@ -33,6 +33,38 @@ interface Release {
 
 const releases: Release[] = [
   {
+    version: "3.5.2",
+    date: "November 30, 2026",
+    title: "App Polish & Fixes",
+    description: "Every dashboard page now shares one layout, one set of status badges and the same dark-mode colors as the website, with clearer states, better accessibility and several bug fixes.",
+    type: "patch",
+    icon: Sparkles,
+    changes: [
+      {
+        category: "improved",
+        items: [
+          "Same page header, width, cards, buttons and status badges on every dashboard page",
+          "Dark mode uses the website's colors; status text is readable in light and dark mode",
+          "One verdict vocabulary everywhere: Ready to merge, Changes requested, Comments",
+          "Loading, empty and error states with Try again on every page",
+          "Keyboard focus ring, labelled icon buttons, accessible dialogs, tabs and switches",
+          "Settings tab is kept in the URL; chat tables scroll; diagrams follow dark mode",
+        ],
+      },
+      {
+        category: "fixed",
+        items: [
+          "Failed rule saves no longer discard your edits",
+          "Hidden suppressions can be turned back on",
+          "Billing shows the new plan right after a change, and asks before changing it",
+          "Analytics dates no longer show one day early in US time zones",
+          "Pending reviews update on their own; errors are shown instead of swallowed",
+          "Repository webhook status reflects the real setup instead of always saying Active",
+        ],
+      },
+    ],
+  },
+  {
     version: "3.5.1",
     date: "November 29, 2026",
     title: "Website Refresh",

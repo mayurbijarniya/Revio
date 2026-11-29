@@ -3,6 +3,9 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { ReviewsList } from "./reviews-list";
 
+/** The list loads the most recent reviews; the stat cards still count every review. */
+const REVIEW_LIMIT = 100;
+
 export default async function ReviewsPage() {
   const session = await getSession();
 
@@ -36,7 +39,7 @@ export default async function ReviewsPage() {
       },
     },
     orderBy: { createdAt: "desc" },
-    take: 100,
+    take: REVIEW_LIMIT,
   });
 
   // Get counts by status
@@ -80,6 +83,7 @@ export default async function ReviewsPage() {
         repository: r.repository,
       }))}
       repositories={repositories}
+      limit={REVIEW_LIMIT}
       counts={{
         total: totalCount,
         completed: completedCount,

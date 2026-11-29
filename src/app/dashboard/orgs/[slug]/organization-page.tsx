@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +16,6 @@ import {
   FolderGit2,
   Activity,
   RefreshCw,
-  ExternalLink,
   Clock,
   GitPullRequest,
   UserPlus,
@@ -32,6 +31,51 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  EmptyState,
+  InlineAlert,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+  StatusBadge,
+  cardClass,
+  iconButtonClass,
+  indexStatus,
+  primaryButtonClass,
+  secondaryButtonClass,
+  type StatusTone,
+} from "@/components/ui/app-shell";
+
+const ROLE_LABELS: Record<string, string> = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+  viewer: "Viewer",
+};
+
+const ROLE_DESCRIPTIONS: Record<string, string> = {
+  admin: "Admins can add and remove members and repositories.",
+  member: "Members can use the organization's repositories.",
+  viewer: "Viewers have read-only access.",
+};
+
+/** Label and tone for each activity type, so meaning is not carried by icon color alone */
+const ACTIVITY_TYPES: Record<string, { label: string; tone: StatusTone }> = {
+  repo_added: { label: "Repo added", tone: "success" },
+  repo_removed: { label: "Repo removed", tone: "error" },
+  pr_reviewed: { label: "PR review", tone: "info" },
+  member_joined: { label: "Member joined", tone: "success" },
+  member_left: { label: "Member left", tone: "warning" },
+  repo_indexed: { label: "Indexed", tone: "neutral" },
+};
+
+const fieldClass =
+  "w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5] disabled:opacity-50";
+
+function SectionStatus({ status }: { status: { type: "success" | "error"; message: string } | null }) {
+  if (!status) return null;
+  return <InlineAlert tone={status.type}>{status.message}</InlineAlert>;
+}
 
 interface OrgMember {
   id: string;
@@ -125,6 +169,13 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; username: string } | null>(null);
   const [repoToRemove, setRepoToRemove] = useState<{ id: string; fullName: string } | null>(null);
   const [deleteOrgDialogOpen, setDeleteOrgDialogOpen] = useState(false);
+  const [roleChange, setRoleChange] = useState<{ memberId: string; username: string; from: string; to: string } | null>(null);
+  const settingsTitleId = useId();
+  const settingsNameId = useId();
+  const settingsSlugId = useId();
+  const inviteUsernameId = useId();
+  const inviteRoleId = useId();
+  const repoSelectId = useId();
   const [repositories, setRepositories] = useState<OrgRepository[]>([]);
   const [availableRepos, setAvailableRepos] = useState<OrgRepository[]>([]);
   const [selectedRepoId, setSelectedRepoId] = useState("");
@@ -316,7 +367,7 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
           ),
         }));
         await fetchActivities();
-        showSectionStatus(setMemberStatus, "success", `${username}'s role updated to ${newRole}`);
+        showSectionStatus(setMemberStatus, "success", `${username} is now ${ROLE_LABELS[newRole] ?? newRole}`);
       } else {
         const data = await response.json();
         showSectionStatus(setMemberStatus, "error", data.error?.message || "Failed to update role");
@@ -326,6 +377,7 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
       showSectionStatus(setMemberStatus, "error", "Failed to update role");
     } finally {
       setLoading(false);
+      setRoleChange(null);
     }
   };
 
@@ -455,6 +507,16 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
 
   const canManageMembers = organization.userRole === "owner" || organization.userRole === "admin";
 
+  // Escape closes the settings dialog
+  useEffect(() => {
+    if (!showSettings) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !savingSettings) setShowSettings(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [showSettings, savingSettings]);
+
   const roleIcons = {
     owner: Crown,
     admin: Shield,
@@ -463,139 +525,134 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
+    <PageContainer>
       {/* Back button */}
       <Link
         href="/dashboard/orgs"
-        className="inline-flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-6"
+        className="inline-flex items-center gap-2 min-h-[36px] text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 mb-4"
       >
-        <ArrowLeft className="w-4 h-4" />
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to organizations
       </Link>
 
-      {errorMsg && (
-        <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-500" />
-          <p className="flex-1 text-red-700 dark:text-red-400">{errorMsg}</p>
-          <button
-            onClick={() => setErrorMsg(null)}
-            className="rounded-lg p-1 text-red-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
-            aria-label="Dismiss error"
-          >
-            <X className="h-4 w-4" />
-          </button>
+      <PageHeader
+        icon={Users}
+        title={organization.name}
+        description={`@${organization.slug}`}
+        actions={
+          organization.isOwner ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditName(organization.name);
+                setSettingsStatus(null);
+                setShowSettings(true);
+              }}
+              className={secondaryButtonClass}
+            >
+              <Settings className="w-4 h-4" aria-hidden="true" />
+              Settings
+            </button>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-2 text-sm text-gray-600 dark:text-gray-400">
+          <span className="flex items-center gap-1">
+            <FolderGit2 className="w-4 h-4" aria-hidden="true" />
+            {organization._count.repositories} {organization._count.repositories === 1 ? "repository" : "repositories"}
+          </span>
+          <span className="flex items-center gap-1">
+            <User className="w-4 h-4" aria-hidden="true" />
+            {organization.members.length} {organization.members.length === 1 ? "member" : "members"}
+          </span>
+          <StatusBadge tone="info">
+            {organization.plan.charAt(0).toUpperCase() + organization.plan.slice(1)} plan
+          </StatusBadge>
+          <StatusBadge tone="neutral">Your role: {ROLE_LABELS[organization.userRole] ?? organization.userRole}</StatusBadge>
+        </div>
+      </PageHeader>
+
+      {(errorMsg || (settingsStatus?.type === "success" && !showSettings)) && (
+        <div className="mb-6 space-y-3">
+          {errorMsg && (
+            <InlineAlert tone="error" onDismiss={() => setErrorMsg(null)}>
+              {errorMsg}
+            </InlineAlert>
+          )}
+          {settingsStatus?.type === "success" && !showSettings && (
+            <InlineAlert tone="success">{settingsStatus.message}</InlineAlert>
+          )}
         </div>
       )}
 
-      {/* Header Card */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 mb-6">
-        <div className="flex flex-col md:flex-row items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-[#EEF2FF] dark:bg-[#1E1B4B] rounded-lg flex items-center justify-center border border-[#E0E7FF] dark:border-[#312E81]">
-              <Users className="w-6 h-6 text-[#4F46E5] dark:text-[#818CF8]" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold dark:text-white">{organization.name}</h1>
-              <p className="text-gray-500 dark:text-gray-400">@{organization.slug}</p>
-              <div className="flex flex-wrap items-center gap-3 mt-2 text-sm text-gray-500 dark:text-gray-400">
-                <span className="flex items-center gap-1">
-                  <FolderGit2 className="w-4 h-4" />
-                  {organization._count.repositories} repositories
-                </span>
-                <span className="flex items-center gap-1">
-                  <User className="w-4 h-4" />
-                  {organization.members.length} members
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-[#EEF2FF] dark:bg-indigo-900/30 text-[#4F46E5] dark:text-indigo-400 capitalize">
-                  {organization.plan} Plan
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {organization.isOwner && (
-            <button
-              onClick={() => {
-                setEditName(organization.name);
-                setShowSettings(true);
-              }}
-              className="flex items-center gap-2 px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            >
-              <Settings className="w-4 h-4" />
-              Settings
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="space-y-6">
         {/* Team Analytics Section */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <h2 className="text-lg font-semibold flex items-center gap-2 dark:text-white">
-              <BarChart3 className="w-5 h-5" />
-              Team Analytics
-              <span className="text-sm font-normal text-gray-500 dark:text-gray-400">(Last 30 days)</span>
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold flex flex-wrap items-center gap-x-2 text-gray-900 dark:text-white">
+              <BarChart3 className="w-5 h-5" aria-hidden="true" />
+              Team analytics
+              <span className="text-sm font-normal text-gray-600 dark:text-gray-400">(last 30 days)</span>
             </h2>
             <button
+              type="button"
               onClick={fetchAnalytics}
               disabled={loadingAnalytics}
-              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+              aria-label="Refresh team analytics"
+              className={iconButtonClass}
             >
               {loadingAnalytics ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
               )}
             </button>
           </div>
           {loadingAnalytics ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-            </div>
+            <LoadingState label="Loading analytics…" className="py-12" />
           ) : analytics ? (
-            <div className="p-6">
+            <div className="p-4 sm:p-6">
               {/* Stats Grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm mb-1">
-                    <GitPullRequest className="w-4 h-4" />
+                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400 text-sm mb-1">
+                    <GitPullRequest className="w-4 h-4" aria-hidden="true" />
                     Total Reviews
                   </div>
-                  <div className="text-2xl font-bold dark:text-white">{analytics.team.totalReviews}</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <div className="text-2xl font-bold text-gray-900 dark:text-white">{analytics.team.totalReviews}</div>
+                  <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                     {analytics.team.completedReviews} completed, {analytics.team.pendingReviews} pending
                   </div>
                 </div>
                 <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm mb-1">
-                    <AlertTriangle className="w-4 h-4" />
+                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400 text-sm mb-1">
+                    <AlertTriangle className="w-4 h-4" aria-hidden="true" />
                     Issues Found
                   </div>
-                  <div className="text-2xl font-bold dark:text-white">{analytics.team.totalIssuesFound}</div>
-                  <div className="text-xs text-red-500 dark:text-red-400 mt-1">
+                  <div className="text-2xl font-bold text-gray-900 dark:text-white">{analytics.team.totalIssuesFound}</div>
+                  <div className="text-xs text-[var(--error-text)] mt-1">
                     {analytics.team.criticalIssuesFound} critical/high severity
                   </div>
                 </div>
                 <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm mb-1">
-                    <CheckCircle2 className="w-4 h-4" />
+                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400 text-sm mb-1">
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                     Satisfaction
                   </div>
-                  <div className="text-2xl font-bold dark:text-white">{analytics.team.satisfactionRate}%</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <div className="text-2xl font-bold text-gray-900 dark:text-white">{analytics.team.satisfactionRate}%</div>
+                  <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                     Based on review feedback
                   </div>
                 </div>
                 <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                  <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm mb-1">
-                    <Clock className="w-4 h-4" />
+                  <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400 text-sm mb-1">
+                    <Clock className="w-4 h-4" aria-hidden="true" />
                     Avg Review Time
                   </div>
-                  <div className="text-2xl font-bold dark:text-white">
+                  <div className="text-2xl font-bold text-gray-900 dark:text-white">
                     {Math.round(analytics.team.avgProcessingTimeMs / 1000)}s
                   </div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                     Per review processing
                   </div>
                 </div>
@@ -605,7 +662,7 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
               {analytics.developers.length > 0 && (
                 <div>
                   <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-3 flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4" />
+                    <TrendingUp className="w-4 h-4" aria-hidden="true" />
                     Top Contributors
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -628,8 +685,8 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium text-sm truncate dark:text-gray-200">{dev.username}</div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                          <div className="font-medium text-sm truncate text-gray-900 dark:text-gray-200">{dev.username}</div>
+                          <div className="text-xs text-gray-600 dark:text-gray-400">
                             {dev.prsAuthored} PRs · {dev.avgIssuesPerPr} avg issues
                           </div>
                         </div>
@@ -640,33 +697,37 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
               )}
             </div>
           ) : (
-            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-              <BarChart3 className="w-10 h-10 mx-auto mb-3 opacity-50" />
-              <p className="text-sm">No analytics data available</p>
-              <p className="text-xs mt-1">Analytics will appear when reviews are generated</p>
-            </div>
+            <EmptyState
+              icon={BarChart3}
+              title="No analytics yet"
+              description="Analytics appear once PR reviews run on this organization's repositories."
+            />
           )}
-        </div>
+        </section>
 
         {/* Repositories Section */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <h2 className="text-lg font-semibold flex items-center gap-2 dark:text-white">
-              <FolderGit2 className="w-5 h-5" />
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <h2 className="text-lg font-semibold flex items-center gap-2 text-gray-900 dark:text-white">
+              <FolderGit2 className="w-5 h-5" aria-hidden="true" />
               Repositories
-              <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
+              <span className="text-sm font-normal text-gray-600 dark:text-gray-400">
                 ({repositories.length})
               </span>
             </h2>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               {canManageRepos && (
                 <form onSubmit={handleAddRepository} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="relative min-w-[240px]">
+                  <label htmlFor={repoSelectId} className="sr-only">
+                    Repository to add
+                  </label>
+                  <div className="relative w-full sm:min-w-[240px]">
                     <select
+                      id={repoSelectId}
                       value={selectedRepoId}
                       onChange={(e) => setSelectedRepoId(e.target.value)}
                       disabled={loadingAvailableRepos || addingRepo || availableRepos.length === 0}
-                      className="w-full appearance-none px-3 py-2 pr-8 text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5] disabled:opacity-50"
+                      className={cn(fieldClass, "appearance-none pr-8")}
                     >
                       <option value="">
                         {loadingAvailableRepos
@@ -682,204 +743,194 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
                       ))}
                     </select>
                     <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500 dark:text-gray-400">
-                      <ChevronDown className="h-4 w-4" />
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
                     </div>
                   </div>
                   <button
                     type="submit"
                     disabled={addingRepo || !selectedRepoId}
-                    className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] disabled:opacity-50 text-sm font-medium"
+                    className={cn(primaryButtonClass, "whitespace-nowrap")}
                   >
                     {addingRepo ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                     ) : (
-                      <>
-                        <Plus className="w-4 h-4" />
-                        Add Repository
-                      </>
+                      <Plus className="w-4 h-4" aria-hidden="true" />
                     )}
+                    Add repository
                   </button>
                 </form>
               )}
               <button
+                type="button"
                 onClick={() => {
                   fetchRepositories();
                   fetchAvailableRepos();
                 }}
                 disabled={loadingRepos || loadingAvailableRepos}
-                className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+                aria-label="Refresh repositories"
+                className={cn(iconButtonClass, "self-end sm:self-auto")}
               >
                 {loadingRepos || loadingAvailableRepos ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
                 )}
               </button>
             </div>
           </div>
           {repoStatus && (
-            <div
-              className={cn(
-                "mx-6 mt-4 rounded-lg border px-4 py-3 text-sm",
-                repoStatus.type === "success"
-                  ? "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400"
-                  : "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400"
-              )}
-            >
-              {repoStatus.message}
+            <div className="mx-4 sm:mx-6 mt-4">
+              <SectionStatus status={repoStatus} />
             </div>
           )}
           {loadingRepos ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-            </div>
+            <LoadingState label="Loading repositories…" className="py-12" />
           ) : repositories.length === 0 ? (
-            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-              <FolderGit2 className="w-10 h-10 mx-auto mb-3 opacity-50" />
-              <p className="text-sm">No repositories in this organization</p>
-              <p className="text-xs mt-1">
-                {canManageRepos
+            <EmptyState
+              icon={FolderGit2}
+              title="No repositories in this organization"
+              description={
+                canManageRepos
                   ? availableRepos.length > 0
                     ? "Use the selector above to add a connected repository."
                     : "Connect a repository first, then add it to this organization."
-                  : "Ask an organization admin to add repositories."}
-              </p>
-              {canManageRepos && availableRepos.length === 0 && !loadingAvailableRepos && (
-                <Link
-                  href="/dashboard/repos"
-                  className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] text-sm font-medium"
-                >
-                  <Plus className="w-4 h-4" />
-                  Connect Repository
-                </Link>
-              )}
-            </div>
+                  : "Ask an organization admin to add repositories."
+              }
+              action={
+                canManageRepos && availableRepos.length === 0 && !loadingAvailableRepos ? (
+                  <Link href="/dashboard/repos" className={primaryButtonClass}>
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    Connect a repository
+                  </Link>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-gray-700">
-              {repositories.map((repo) => (
-                <div
-                  key={repo.id}
-                  className="flex items-center justify-between px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
-                >
-                  <Link href={`/dashboard/repos/${repo.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <FolderGit2 className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                    <div>
-                      <div className="font-medium dark:text-gray-200">{repo.fullName}</div>
-                      <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                        {repo.language && <span>{repo.language}</span>}
-                        <span className="flex items-center gap-1">
-                          <GitPullRequest className="w-3.5 h-3.5" />
-                          {repo.prReviewCount} reviews
-                        </span>
-                        <span
-                          className={cn(
-                            "px-2 py-0.5 rounded text-xs",
-                            repo.indexStatus === "indexed"
-                              ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                              : repo.indexStatus === "indexing"
-                                ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                                : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400"
-                          )}
-                        >
-                          {repo.indexStatus}
-                        </span>
+              {repositories.map((repo) => {
+                const status = indexStatus(repo.indexStatus);
+                return (
+                  <div
+                    key={repo.id}
+                    className="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                  >
+                    <Link href={`/dashboard/repos/${repo.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <FolderGit2 className="w-5 h-5 text-gray-500 dark:text-gray-400 flex-shrink-0" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <div className="font-medium text-gray-900 dark:text-gray-200 truncate">{repo.fullName}</div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                          {repo.language && <span>{repo.language}</span>}
+                          <span className="flex items-center gap-1">
+                            <GitPullRequest className="w-3.5 h-3.5" aria-hidden="true" />
+                            {repo.prReviewCount} reviews
+                          </span>
+                          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                        </div>
                       </div>
-                    </div>
-                  </Link>
-                  <div className="flex items-center gap-2 pl-4">
+                    </Link>
                     {canManageRepos && (
                       <button
+                        type="button"
                         onClick={() => setRepoToRemove({ id: repo.id, fullName: repo.fullName })}
                         disabled={loading}
-                        className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors disabled:opacity-50"
+                        aria-label={`Remove ${repo.fullName} from organization`}
                         title="Remove from organization"
+                        className="p-2 text-[var(--error-text)] hover:bg-[var(--error-subtle)] rounded-lg transition-colors disabled:opacity-50 shrink-0"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
-                    <ExternalLink className="w-4 h-4 text-gray-400" />
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Invite Section */}
         {canManageMembers && (
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+          <section className={cn(cardClass, "p-4 sm:p-6")}>
             <div className="mb-4">
-              <h2 className="text-lg font-semibold dark:text-white">Add Team Member</h2>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Add team member</h2>
+              <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
                 Add someone who has already signed in to Revio using their GitHub username.
               </p>
             </div>
-            <form onSubmit={handleInvite} className="flex flex-col gap-4 sm:flex-row sm:flex-wrap lg:flex-nowrap">
-              <input
-                type="text"
-                placeholder="GitHub username"
-                value={inviteUsername}
-                onChange={(e) => setInviteUsername(e.target.value)}
-                className="flex-1 px-4 py-2 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-lg focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5]"
-              />
-              <div className="relative sm:w-44">
+            <form onSubmit={handleInvite} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end lg:flex-nowrap">
+              <div className="flex-1 min-w-0">
+                <label htmlFor={inviteUsernameId} className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">
+                  GitHub username
+                </label>
+                <input
+                  id={inviteUsernameId}
+                  type="text"
+                  placeholder="octocat"
+                  autoComplete="off"
+                  value={inviteUsername}
+                  onChange={(e) => setInviteUsername(e.target.value)}
+                  className={fieldClass}
+                />
+              </div>
+              <div className="sm:w-44">
+                <label htmlFor={inviteRoleId} className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">
+                  Role
+                </label>
+                <div className="relative">
                 <select
+                  id={inviteRoleId}
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
-                  className="w-full appearance-none px-4 py-2 pr-9 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5]"
+                  className={cn(fieldClass, "appearance-none pr-9")}
                 >
                   <option value="viewer">Viewer</option>
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>
                 </select>
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500 dark:text-gray-400">
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </div>
                 </div>
               </div>
               <button
                 type="submit"
                 disabled={loading || !inviteUsername.trim()}
-                className="flex items-center gap-2 px-4 py-2 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] disabled:opacity-50"
+                className={cn(primaryButtonClass, "whitespace-nowrap")}
               >
                 {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <>
-                    <Plus className="w-4 h-4" />
-                    Add Member
-                  </>
+                  <Plus className="w-4 h-4" aria-hidden="true" />
                 )}
+                Add member
               </button>
             </form>
             {memberStatus && (
-              <div
-                className={cn(
-                  "mt-4 rounded-lg border px-4 py-3 text-sm",
-                  memberStatus.type === "success"
-                    ? "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400"
-                    : "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400"
-                )}
-              >
-                {memberStatus.message}
+              <div className="mt-4">
+                <SectionStatus status={memberStatus} />
               </div>
             )}
-          </div>
+          </section>
         )}
 
         {/* Members List */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <h2 className="text-lg font-semibold dark:text-white">
-              Team Members ({organization.members.length})
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Team members ({organization.members.length})
             </h2>
+            {!canManageMembers && memberStatus && (
+              <div className="mt-3">
+                <SectionStatus status={memberStatus} />
+              </div>
+            )}
           </div>
           <div className="divide-y divide-gray-200 dark:divide-gray-700">
             {organization.members.map((member) => {
               const RoleIcon = roleIcons[member.role as keyof typeof roleIcons] || User;
 
               return (
-                <div key={member.id} className="px-4 md:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                  <div className="flex items-center gap-4">
+                <div key={member.id} className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                  <div className="flex items-center gap-4 min-w-0">
                     {member.user.avatarUrl ? (
                       <Image
                         src={member.user.avatarUrl}
@@ -890,22 +941,24 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center border border-gray-200 dark:border-gray-600">
-                        <User className="w-5 h-5 text-gray-500" />
+                        <User className="w-5 h-5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
                       </div>
                     )}
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium dark:text-gray-200">{member.user.githubUsername}</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-gray-900 dark:text-gray-200 break-all">{member.user.githubUsername}</span>
                         {member.role === "owner" && (
-                          <span className="px-2 py-0.5 text-xs bg-[#FFFBEB] dark:bg-amber-900/30 text-[#B45309] dark:text-amber-400 border border-[#FEF3C7] dark:border-amber-800 rounded-full">
+                          <StatusBadge tone="warning" icon={Crown}>
                             Owner
-                          </span>
+                          </StatusBadge>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        <RoleIcon className="w-3 h-3" />
-                        <span className="capitalize">{member.role}</span>
-                      </div>
+                      {member.role !== "owner" && (
+                        <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400 mt-1">
+                          <RoleIcon className="w-3 h-3" aria-hidden="true" />
+                          <span>{ROLE_LABELS[member.role] ?? member.role}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                   {canManageMembers && member.role !== "owner" && (
@@ -913,24 +966,35 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
                       <div className="relative w-32">
                         <select
                           value={member.role}
-                          onChange={(e) => handleUpdateRole(member.id, e.target.value, member.user.githubUsername)}
+                          onChange={(e) =>
+                            setRoleChange({
+                              memberId: member.id,
+                              username: member.user.githubUsername,
+                              from: member.role,
+                              to: e.target.value,
+                            })
+                          }
                           disabled={loading}
-                          className="w-full appearance-none px-3 py-1.5 pr-8 text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5] disabled:opacity-50"
+                          aria-label={`Role for ${member.user.githubUsername}`}
+                          className={cn(fieldClass, "appearance-none pr-8")}
                         >
                           <option value="viewer">Viewer</option>
                           <option value="member">Member</option>
                           <option value="admin">Admin</option>
                         </select>
                         <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500 dark:text-gray-400">
-                          <ChevronDown className="h-4 w-4" />
+                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
                         </div>
                       </div>
                       <button
+                        type="button"
                         onClick={() => setMemberToRemove({ id: member.id, username: member.user.githubUsername })}
                         disabled={loading}
-                        className="p-2 text-[#EF4444] hover:bg-[#FEF2F2] rounded-lg transition-colors disabled:opacity-50"
+                        aria-label={`Remove ${member.user.githubUsername} from organization`}
+                        title="Remove member"
+                        className="p-2 text-[var(--error-text)] hover:bg-[var(--error-subtle)] rounded-lg transition-colors disabled:opacity-50"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -938,36 +1002,33 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
               );
             })}
           </div>
-        </div>
+        </section>
 
         {/* Activity Feed */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <h2 className="text-lg font-semibold flex items-center gap-2 dark:text-white">
-              <Activity className="w-5 h-5" />
-              Recent Activity
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <div className="px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold flex items-center gap-2 text-gray-900 dark:text-white">
+              <Activity className="w-5 h-5" aria-hidden="true" />
+              Recent activity
             </h2>
             <button
+              type="button"
               onClick={fetchActivities}
               disabled={loadingActivities}
-              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+              aria-label="Refresh activity"
+              className={iconButtonClass}
             >
               {loadingActivities ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
               )}
             </button>
           </div>
           {loadingActivities ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-            </div>
+            <LoadingState label="Loading activity…" className="py-12" />
           ) : activities.length === 0 ? (
-            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-              <Activity className="w-10 h-10 mx-auto mb-3 opacity-50" />
-              <p className="text-sm">No recent activity</p>
-            </div>
+            <EmptyState icon={Activity} title="No recent activity" description="Repository, member and review events show up here." />
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-gray-700">
               {activities.map((activity) => {
@@ -979,146 +1040,151 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
                           : activity.type === "repo_indexed" ? FileCode
                             : Clock;
 
-                const iconColor = activity.type === "repo_added" ? "text-green-500"
-                  : activity.type === "repo_removed" ? "text-red-500"
-                    : activity.type === "pr_reviewed" ? "text-blue-500"
-                      : activity.type === "member_joined" ? "text-green-500"
-                        : activity.type === "member_left" ? "text-orange-500"
-                          : "text-gray-500";
+                const typeInfo = ACTIVITY_TYPES[activity.type] ?? { label: "Activity", tone: "neutral" as StatusTone };
+                const iconColor = {
+                  success: "text-[var(--success-text)]",
+                  error: "text-[var(--error-text)]",
+                  info: "text-[var(--primary-text)]",
+                  warning: "text-[var(--warning-text)]",
+                  neutral: "text-gray-600 dark:text-gray-400",
+                }[typeInfo.tone];
 
                 return (
-                  <div key={activity.id} className="px-6 py-4 flex items-start gap-4">
-                    <div className={cn("p-2 rounded-lg bg-gray-50 dark:bg-gray-700/50", iconColor)}>
-                      <ActivityIcon className="w-4 h-4" />
+                  <div key={activity.id} className="px-4 sm:px-6 py-4 flex items-start gap-3 sm:gap-4">
+                    <div className={cn("p-2 rounded-lg bg-gray-50 dark:bg-gray-700/50 shrink-0", iconColor)}>
+                      <ActivityIcon className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm">
-                        <span className="font-medium">{activity.user.githubUsername}</span>
-                        {" "}
-                        <span className="text-gray-600 dark:text-gray-400">{activity.title}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <StatusBadge tone={typeInfo.tone}>{typeInfo.label}</StatusBadge>
+                        {activity.repository && (
+                          <Link
+                            href={`/dashboard/repos/${activity.repository.id}`}
+                            className="text-xs font-medium text-[var(--primary-text)] hover:underline break-all"
+                          >
+                            {activity.repository.name}
+                          </Link>
+                        )}
+                      </div>
+                      <p className="text-sm mt-1 text-gray-900 dark:text-gray-100">
+                        <span className="font-medium">{activity.user.githubUsername}</span>{" "}
+                        <span className="text-gray-700 dark:text-gray-300">{activity.title}</span>
                       </p>
                       {activity.description && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{activity.description}</p>
+                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{activity.description}</p>
                       )}
-                      <p className="text-xs text-gray-400 mt-1">
-                        {new Date(activity.createdAt).toLocaleString()}
+                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                        <time dateTime={activity.createdAt}>{new Date(activity.createdAt).toLocaleString()}</time>
                       </p>
                     </div>
-                    {activity.repository && (
-                      <Link
-                        href={`/dashboard/repos/${activity.repository.id}`}
-                        className="text-xs text-[#4F46E5] hover:underline whitespace-nowrap"
-                      >
-                        {activity.repository.name}
-                      </Link>
-                    )}
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Danger Zone */}
         {organization.isOwner && (
-          <div className="bg-white dark:bg-gray-800 rounded-lg border border-red-200 dark:border-red-900/50 overflow-hidden">
-            <div className="px-6 py-4 border-b border-red-100 dark:border-red-900/30 bg-red-50/50 dark:bg-red-900/10">
-              <h2 className="text-lg font-semibold text-red-600 dark:text-red-400">Danger Zone</h2>
+          <section className="bg-white dark:bg-gray-800 rounded-lg border border-red-200 dark:border-red-900/60 overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b border-red-200 dark:border-red-900/60 bg-[var(--error-subtle)]">
+              <h2 className="text-lg font-semibold text-[var(--error-text)]">Danger zone</h2>
             </div>
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium dark:text-gray-200">Delete Organization</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    Permanently delete this organization and all its data. This action cannot be undone.
+            <div className="p-4 sm:p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-medium text-gray-900 dark:text-gray-200">Delete organization</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    Permanently delete this organization. Only possible when it has no repositories and no other members. This cannot be undone.
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setDeleteOrgDialogOpen(true)}
                   disabled={deletingOrg}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium disabled:opacity-50 shrink-0"
                 >
-                  {deletingOrg && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Delete Organization
+                  {deletingOrg && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                  Delete organization
                 </button>
               </div>
             </div>
-          </div>
+          </section>
         )}
       </div>
 
       {showSettings && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingSettings) setShowSettings(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={settingsTitleId}
+            className={cn(cardClass, "w-full max-w-md p-6 shadow-xl")}
+          >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-semibold dark:text-white">Organization Settings</h2>
-                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  Update the organization display name.
-                </p>
+                <h2 id={settingsTitleId} className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Organization settings
+                </h2>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Update the organization display name.</p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowSettings(false)}
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                className={cn(iconButtonClass, "-mr-2 -mt-1")}
                 aria-label="Close settings"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
             <form onSubmit={handleUpdateOrganization} className="space-y-4">
-              {settingsStatus && (
-                <div
-                  className={cn(
-                    "rounded-lg border px-4 py-3 text-sm",
-                    settingsStatus.type === "success"
-                      ? "border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400"
-                      : "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400"
-                  )}
-                >
-                  {settingsStatus.message}
-                </div>
-              )}
+              {settingsStatus?.type === "error" && <SectionStatus status={settingsStatus} />}
               <div>
-                <label className="mb-1 block text-sm font-medium dark:text-gray-300">
-                  Organization Name
+                <label htmlFor={settingsNameId} className="mb-1 block text-sm font-medium text-gray-800 dark:text-gray-200">
+                  Organization name
                 </label>
                 <input
+                  id={settingsNameId}
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2 text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                  className={fieldClass}
+                  autoFocus
                   required
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium dark:text-gray-300">
-                  URL Slug
+                <label htmlFor={settingsSlugId} className="mb-1 block text-sm font-medium text-gray-800 dark:text-gray-200">
+                  URL slug
                 </label>
                 <input
+                  id={settingsSlugId}
                   value={organization.slug}
                   disabled
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400"
+                  aria-describedby={`${settingsSlugId}-hint`}
+                  className={cn(fieldClass, "bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-400")}
                 />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Slugs are fixed after organization creation.
+                <p id={`${settingsSlugId}-hint`} className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                  Slugs are fixed after the organization is created.
                 </p>
               </div>
 
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowSettings(false)}
-                  className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700"
-                >
+              <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+                <button type="button" onClick={() => setShowSettings(false)} className={cn(secondaryButtonClass, "flex-1")}>
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingSettings || !editName.trim()}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-4 py-2 text-white hover:bg-[#4338CA] disabled:opacity-50"
+                  className={cn(primaryButtonClass, "flex-1")}
                 >
-                  {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {savingSettings && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   Save
                 </button>
               </div>
@@ -1126,6 +1192,25 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={roleChange !== null}
+        onClose={() => setRoleChange(null)}
+        onConfirm={() => {
+          if (roleChange) handleUpdateRole(roleChange.memberId, roleChange.to, roleChange.username);
+        }}
+        title={roleChange ? `Make ${roleChange.username} ${ROLE_LABELS[roleChange.to] ?? roleChange.to}?` : "Change role"}
+        message={
+          roleChange
+            ? `${roleChange.username} goes from ${ROLE_LABELS[roleChange.from] ?? roleChange.from} to ${
+                ROLE_LABELS[roleChange.to] ?? roleChange.to
+              }. ${ROLE_DESCRIPTIONS[roleChange.to] ?? ""}`
+            : ""
+        }
+        confirmText="Change role"
+        variant={roleChange?.to === "admin" ? "warning" : "default"}
+        isLoading={loading && roleChange !== null}
+      />
 
       <ConfirmDialog
         isOpen={memberToRemove !== null}
@@ -1167,6 +1252,6 @@ export default function OrganizationPage({ organization: initialOrg }: Organizat
         variant="danger"
         isLoading={deletingOrg}
       />
-    </div>
+    </PageContainer>
   );
 }

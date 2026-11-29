@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Users, Plus, Loader2, Crown, Building2, FolderGit2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
-  Users,
-  Plus,
-  Loader2,
-  Crown,
-  Building2,
-  AlertCircle,
-} from "lucide-react";
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+  StatusBadge,
+  cardClass,
+  iconButtonClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/ui/app-shell";
 
 interface Organization {
   id: string;
@@ -27,6 +35,9 @@ interface Organization {
   };
 }
 
+const inputClass =
+  "w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F46E5]";
+
 export default function OrganizationsPage() {
   const router = useRouter();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
@@ -35,25 +46,61 @@ export default function OrganizationsPage() {
   const [orgSlug, setOrgSlug] = useState("");
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [origin, setOrigin] = useState("");
+  const titleId = useId();
+  const nameId = useId();
+  const slugId = useId();
+  const slugHintId = useId();
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  const fetchOrganizations = useCallback(async () => {
+    setInitialLoading(true);
+    setLoadError(null);
+    try {
+      const response = await fetch("/api/orgs");
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.success !== false) {
+        setOrganizations(data?.data?.organizations ?? []);
+      } else {
+        setLoadError(data?.error?.message || "Could not load your organizations.");
+      }
+    } catch (error) {
+      console.error("Failed to fetch organizations:", error);
+      setLoadError("Could not load your organizations. Check your connection and try again.");
+    } finally {
+      setInitialLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchOrganizations = async () => {
-      try {
-        const response = await fetch("/api/orgs");
-        if (response.ok) {
-          const data = await response.json();
-          setOrganizations(data.data.organizations);
-        }
-      } catch (error) {
-        console.error("Failed to fetch organizations:", error);
-      } finally {
-        setInitialLoading(false);
-      }
-    };
-
+    setOrigin(window.location.origin);
     fetchOrganizations();
-  }, []);
+  }, [fetchOrganizations]);
+
+  const closeModal = useCallback(() => {
+    if (loading) return;
+    setShowCreateModal(false);
+    setOrgName("");
+    setOrgSlug("");
+    setCreateError(null);
+  }, [loading]);
+
+  // Focus the first field only when the dialog opens (not when loading changes)
+  useEffect(() => {
+    if (showCreateModal) nameInputRef.current?.focus();
+  }, [showCreateModal]);
+
+  // Escape closes the dialog
+  useEffect(() => {
+    if (!showCreateModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeModal();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [showCreateModal, closeModal]);
 
   const handleCreateOrg = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,8 +124,8 @@ export default function OrganizationsPage() {
         setOrganizations((prev) => [data.data.organization, ...prev]);
         router.push(`/dashboard/orgs/${data.data.organization.slug}`);
       } else {
-        const data = await response.json();
-        setCreateError(data.error?.message || "Failed to create organization");
+        const data = await response.json().catch(() => null);
+        setCreateError(data?.error?.message || "Failed to create organization");
       }
     } catch (error) {
       console.error("Create org error:", error);
@@ -88,157 +135,159 @@ export default function OrganizationsPage() {
     }
   };
 
-  if (initialLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#4F46E5]" />
-      </div>
-    );
-  }
+  const newOrgButton = (
+    <button type="button" onClick={() => setShowCreateModal(true)} className={cn(primaryButtonClass, "w-full sm:w-auto")}>
+      <Plus className="w-4 h-4" aria-hidden="true" />
+      New organization
+    </button>
+  );
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold dark:text-white">Organizations</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">
-            Manage your teams and shared repositories
-          </p>
-        </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] w-full sm:w-auto justify-center"
-        >
-          <Plus className="w-4 h-4" />
-          New Organization
-        </button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        icon={Building2}
+        title="Organizations"
+        description="Manage your teams and shared repositories"
+        actions={!initialLoading && !loadError ? newOrgButton : undefined}
+      />
 
-      {/* Organizations Grid */}
-      {organizations.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {organizations.map((org) => (
-            <button
-              key={org.id}
-              onClick={() => router.push(`/dashboard/orgs/${org.slug}`)}
-              className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 text-left hover:border-[#4F46E5] transition-colors"
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-12 h-12 bg-[#4F46E5] rounded-xl flex items-center justify-center">
-                  <Building2 className="w-6 h-6 text-white" />
-                </div>
-                <span className="px-2 py-1 text-xs font-medium bg-[#EEF2FF] dark:bg-indigo-900/30 text-[#4F46E5] dark:text-indigo-400 rounded-full">
-                  {org.plan.toUpperCase()}
-                </span>
-              </div>
-              <h3 className="text-lg font-semibold mb-1 dark:text-white">{org.name}</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">@{org.slug}</p>
-              <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <div className="flex items-center gap-1">
-                  <Users className="w-4 h-4" />
-                  {org._count.members}
-                </div>
-                <div className="flex items-center gap-1">
-                  <Crown className="w-4 h-4" />
-                  {org.owner.githubUsername}
-                </div>
-              </div>
-            </button>
-          ))}
+      {initialLoading ? (
+        <LoadingState label="Loading organizations…" />
+      ) : loadError ? (
+        <div className={cardClass}>
+          <ErrorState title="Could not load organizations" message={loadError} onRetry={fetchOrganizations} />
         </div>
+      ) : organizations.length > 0 ? (
+        <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          {organizations.map((org) => (
+            <li key={org.id}>
+              <Link
+                href={`/dashboard/orgs/${org.slug}`}
+                className={cn(
+                  cardClass,
+                  "block h-full p-5 sm:p-6 hover:border-[#4F46E5] dark:hover:border-indigo-500 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                )}
+              >
+                <div className="flex items-start justify-between gap-2 mb-4">
+                  <div className="w-12 h-12 bg-[#4F46E5] rounded-lg flex items-center justify-center">
+                    <Building2 className="w-6 h-6 text-white" aria-hidden="true" />
+                  </div>
+                  <StatusBadge tone="info">{org.plan.charAt(0).toUpperCase() + org.plan.slice(1)}</StatusBadge>
+                </div>
+                <h2 className="text-lg font-semibold mb-1 text-gray-900 dark:text-white break-words">{org.name}</h2>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 break-all">@{org.slug}</p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+                  <span className="flex items-center gap-1">
+                    <Users className="w-4 h-4" aria-hidden="true" />
+                    {org._count.members} {org._count.members === 1 ? "member" : "members"}
+                  </span>
+                  {typeof org._count.repositories === "number" && (
+                    <span className="flex items-center gap-1">
+                      <FolderGit2 className="w-4 h-4" aria-hidden="true" />
+                      {org._count.repositories} {org._count.repositories === 1 ? "repo" : "repos"}
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1 min-w-0">
+                    <Crown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="sr-only">Owner:</span>
+                    <span className="truncate">{org.owner.githubUsername}</span>
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-12 text-center">
-          <div className="empty-state-icon">
-            <Building2 />
-          </div>
-          <h3 className="text-xl font-semibold mb-3">No organizations yet</h3>
-          <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto mb-8">
-            Create your first organization to start collaborating with your team, manage shared repositories, and streamline your code review workflow.
-          </p>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#4F46E5] text-white rounded-xl hover:bg-[#4338CA] transition-colors font-medium"
-          >
-            <Plus className="w-5 h-5" />
-            Create Organization
-          </button>
+        <div className={cardClass}>
+          <EmptyState
+            icon={Building2}
+            title="No organizations yet"
+            description="Create an organization to collaborate with your team, share repositories and assign PR reviews."
+            action={
+              <button type="button" onClick={() => setShowCreateModal(true)} className={primaryButtonClass}>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Create organization
+              </button>
+            }
+          />
         </div>
       )}
 
       {/* Create Organization Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4 dark:text-white">Create Organization</h2>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeModal();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className={cn(cardClass, "p-6 w-full max-w-md shadow-xl")}
+          >
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <h2 id={titleId} className="text-xl font-bold text-gray-900 dark:text-white">
+                Create organization
+              </h2>
+              <button type="button" onClick={closeModal} aria-label="Close" className={cn(iconButtonClass, "-mr-2 -mt-1")}>
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
             <form onSubmit={handleCreateOrg} className="space-y-4">
-              {createError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-                  <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-                  <span>{createError}</span>
-                </div>
-              )}
+              {createError && <InlineAlert tone="error">{createError}</InlineAlert>}
               <div>
-                <label className="block text-sm font-medium mb-1 dark:text-gray-300">
-                  Organization Name
+                <label htmlFor={nameId} className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">
+                  Organization name
                 </label>
                 <input
+                  ref={nameInputRef}
+                  id={nameId}
                   type="text"
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
                   placeholder="Acme Corporation"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-lg focus:ring-2 focus:ring-[#4F46E5]"
+                  className={inputClass}
                   required
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1 dark:text-gray-300">
-                  URL Slug
+                <label htmlFor={slugId} className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">
+                  URL slug
                 </label>
-                <div className="flex items-center border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-[#4F46E5]">
-                  <span className="px-3 py-2 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 text-sm border-r border-gray-300 dark:border-gray-600 whitespace-nowrap">
-                    revio.mayur.app/org/
-                  </span>
-                  <input
-                    type="text"
-                    value={orgSlug}
-                    onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-                    placeholder="acme-corp"
-                    className="flex-1 px-4 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none"
-                    required
-                  />
-                </div>
+                <input
+                  id={slugId}
+                  type="text"
+                  value={orgSlug}
+                  onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                  placeholder="acme-corp"
+                  aria-describedby={slugHintId}
+                  className={inputClass}
+                  required
+                />
+                <p id={slugHintId} className="mt-1.5 text-xs text-gray-600 dark:text-gray-400 break-all">
+                  Lowercase letters, numbers and dashes. Page address: {origin}/dashboard/orgs/
+                  <span className="font-medium text-gray-800 dark:text-gray-200">{orgSlug || "your-slug"}</span>
+                </p>
               </div>
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCreateModal(false);
-                    setOrgName("");
-                    setOrgSlug("");
-                    setCreateError(null);
-                  }}
-                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
+              <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+                <button type="button" onClick={closeModal} className={cn(secondaryButtonClass, "flex-1")}>
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading || !orgName.trim() || !orgSlug.trim()}
-                  className="flex-1 px-4 py-2 bg-[#4F46E5] text-white rounded-lg hover:bg-[#4338CA] disabled:opacity-50 flex items-center justify-center gap-2"
+                  className={cn(primaryButtonClass, "flex-1")}
                 >
-                  {loading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    "Create"
-                  )}
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                  {loading ? "Creating…" : "Create"}
                 </button>
               </div>
             </form>
           </div>
-        </div >
-      )
-      }
-    </div >
+        </div>
+      )}
+    </PageContainer>
   );
 }
