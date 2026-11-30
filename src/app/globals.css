@@ -1315,7 +1315,11 @@ body:has(.no-footer) footer {
 }
 
 /* Keyboard focus: one visible, on-brand focus ring for every interactive element */
-:where(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [role="tab"], [tabindex]):focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 2px;
+/* In the base layer so components that draw their own focus style (focus:outline-none + ring)
+   still win; unlayered CSS would override every Tailwind utility. */
+@layer base {
+  :where(a, button, input, select, textarea, summary, [role="button"], [role="switch"], [role="tab"], [tabindex]):focus-visible {
+    outline: 2px solid var(--primary-text);
+    outline-offset: 2px;
+  }
 }
